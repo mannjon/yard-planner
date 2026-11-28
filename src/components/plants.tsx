@@ -118,6 +118,20 @@ export const PLANTS: PlantDef[] = [
   { type: "Potted Cacti", diameter: 2, icon: "cactus" },
   { type: "Aloe", diameter: 2, icon: "aloe" },
   { type: "Fern", diameter: 2, icon: "fern" },
+  // Roses from the Front Vegetable Garden Rose Plan (added 2026-11-28
+  // at Jonathan's request). Diameter is the midpoint of the plan's
+  // mature width for each variety; Earth Angel and Bolero appear in
+  // both beds on the plan but are one component each. Eden is the
+  // climbing rose for the front trellis — the plan gives height only
+  // (8–12 ft+), so its footprint uses the same 3 ft base as the other
+  // 3 ft-wide varieties on the plan.
+  { type: "Classic Woman", diameter: 3.5, icon: "rose" },
+  { type: "French Lace", diameter: 3, icon: "rose" },
+  { type: "Earth Angel", diameter: 3.5, icon: "rose" },
+  { type: "Bolero", diameter: 3.5, icon: "rose" },
+  { type: "Top Cream", diameter: 3.5, icon: "rose" },
+  { type: "White O'Hara", diameter: 3, icon: "rose" },
+  { type: "Eden", diameter: 3, icon: "rose" },
   // Hardscape components (added 2026-11-27 at Jonathan's request).
   // 2x6x4 pressure treated board standing ON EDGE: it slots into the
   // notched paver blocks to form a raised-bed / edging wall, so its ground
