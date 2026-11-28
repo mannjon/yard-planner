@@ -3089,22 +3089,6 @@ export default function Planner({ email }: { email: string }) {
         </button>
       )}
 
-      {/* Empty-state hint */}
-      {!stateQuery.isPending &&
-        viewMode === "top" &&
-        placements.length === 0 &&
-        !drawerOpen &&
-        drawerDrag === null &&
-        !gesturing && (
-          <div
-            className="pointer-events-none absolute left-1/2 z-10 w-[calc(100%-1.5rem)] max-w-xs -translate-x-1/2 text-center text-[11px] text-[#cfc7ae]"
-            style={bottomPanelStyle}
-          >
-            Pull the tab on the left edge to open the drawer, then drag a
-            plant onto the yard to start planning.
-          </div>
-        )}
-
       {/* Drag ghost: icon only, no name */}
       {ghost && (
         <div
