@@ -132,6 +132,48 @@ export const PLANTS: PlantDef[] = [
   { type: "Top Cream", diameter: 3.5, icon: "rose" },
   { type: "White O'Hara", diameter: 3, icon: "rose" },
   { type: "Eden", diameter: 3, icon: "rose" },
+  // Elizabeth's Rose Garden roses (added 2026-11-28 at Jonathan's
+  // request): Show Bed, container roses, potting bench / hydrant
+  // area, Main Garden pages 1-4, and the Breeder Bed. Diameter is
+  // the midpoint of each card's mature width. The Show Bed's
+  // 'To Be Determined (TBD)' open spot is not a rose and is not
+  // included. Rose Quartz Duo's card gives no size ('Measure tree
+  // + canopy'); its 3.5 ft is a placeholder pending measurement.
+  { type: "Francis Meilland", diameter: 3, icon: "rose" },
+  { type: "Princesse Charlene de Monaco", diameter: 2.5, icon: "rose" },
+  { type: "Sweet Mademoiselle", diameter: 3, icon: "rose" },
+  { type: "Sunbelt Savannah", diameter: 3.25, icon: "rose" },
+  { type: "Pomponella", diameter: 2, icon: "rose" },
+  { type: "Dee-Lish", diameter: 3, icon: "rose" },
+  { type: "Parfuma Bliss", diameter: 2.5, icon: "rose" },
+  { type: "Iceberg Duo", diameter: 3.5, icon: "rose" },
+  { type: "Rose Quartz Duo", diameter: 3.5, icon: "rose" },
+  { type: "Peach Sunblaze", diameter: 2.5, icon: "rose" },
+  { type: "Koko Loko", diameter: 3.5, icon: "rose" },
+  { type: "Connie's Sandstorm", diameter: 3.5, icon: "rose" },
+  { type: "Julia's Rose", diameter: 2.5, icon: "rose" },
+  { type: "Romantica Ball Gown", diameter: 2.5, icon: "rose" },
+  { type: "Mutabilis", diameter: 6, icon: "rose" },
+  { type: "Sweet Drift", diameter: 2.5, icon: "rose" },
+  { type: "Popcorn Drift", diameter: 2, icon: "rose" },
+  { type: "Martha Stewart", diameter: 2.5, icon: "rose" },
+  { type: "Héloïse-Grace", diameter: 2.5, icon: "rose" },
+  { type: "Fashion Forward", diameter: 2.75, icon: "rose" },
+  { type: "Sitting Pretty", diameter: 3.5, icon: "rose" },
+  { type: "Summer Romance", diameter: 3, icon: "rose" },
+  { type: "True Serenity", diameter: 3.5, icon: "rose" },
+  { type: "Poseidon", diameter: 3, icon: "rose" },
+  { type: "Neptune", diameter: 3.5, icon: "rose" },
+  { type: "Sterling Silver", diameter: 2.5, icon: "rose" },
+  { type: "Rainy Blue", diameter: 4.5, icon: "rose" },
+  { type: "Michelangelo", diameter: 3.5, icon: "rose" },
+  { type: "Wilhelmina-Grace", diameter: 2.5, icon: "rose" },
+  { type: "Westerland", diameter: 5, icon: "rose" },
+  { type: "Cherry Parfait", diameter: 2.5, icon: "rose" },
+  { type: "Rock & Roll", diameter: 3.5, icon: "rose" },
+  { type: "Grateful Dead", diameter: 3.5, icon: "rose" },
+  { type: "Carefree Beauty", diameter: 4.5, icon: "rose" },
+  { type: "Friendly Purple", diameter: 2.5, icon: "rose" },
   // Hardscape components (added 2026-11-27 at Jonathan's request).
   // 2x6x4 pressure treated board standing ON EDGE: it slots into the
   // notched paver blocks to form a raised-bed / edging wall, so its ground
