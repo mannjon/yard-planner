@@ -28,6 +28,9 @@ import Yard3D from "./Yard3D";
 //  - Top view: one-finger drag on empty yard pans. One finger drags a piece
 //    ONLY when that piece is already focused. A drag starting on an
 //    unfocused piece pans instead of moving it.
+//  - PAN IS ONLY EVER ONE FINGER. Two-finger gestures NEVER translate
+//    the view (Top) or the camera target (3D): pinch + twist are anchored
+//    to the gesture's START midpoint, and later midpoint drift is ignored.
 //  - Pinch zooms the VIEW in every state — even mid-twist on a focused
 //    piece (pinch zooms the view AND twist rotates the piece at once).
 //  - Two-finger twist: rotates the focused piece in 15° snaps when one is
@@ -496,16 +499,17 @@ export default function Planner({ email }: { email: string }) {
       const [a, b] = [...pointers.current.values()];
       const dist = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const st = twoStart.current;
       const delta = normDeg(angle - st.angle);
-      // Pinch ALWAYS zooms the view, in every state. The zoom is anchored
-      // at the gesture midpoint; midpoint travel pans the view.
+      // Pinch ALWAYS zooms the view, in every state. Zoom and twist are
+      // anchored to the gesture's START midpoint ONLY: the current
+      // midpoint is never read, so midpoint drift cannot translate the
+      // view. PAN IS ONE FINGER ONLY — two fingers zoom and rotate, never pan.
       const newScale = clamp(st.view.scale * (dist / st.dist), fitScale * 0.25, fitScale * 100);
       const anchorPlan = screenToPlan(st.view, st.mid);
       const rot = st.focusRot ? st.view.rot : st.view.rot + delta;
       const placed = planToScreen({ scale: newScale, rot, tx: 0, ty: 0 }, anchorPlan);
-      setView({ scale: newScale, rot, tx: mid.x - placed.x, ty: mid.y - placed.y });
+      setView({ scale: newScale, rot, tx: st.mid.x - placed.x, ty: st.mid.y - placed.y });
       // Twist on a focused piece: rotate it (15° snaps) around its centroid.
       if (st.focusRot && st.centroid) {
         const dRot = -snap15(delta);

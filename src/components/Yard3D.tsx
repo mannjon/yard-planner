@@ -20,6 +20,8 @@ import { buildGroundCanvas } from "@/lib/textures";
 //    plane at drag start and that exact ground point stays under the finger
 //    for the whole drag. Correct by construction at any angle.
 //  - One finger NEVER rotates.
+//  - PAN IS ONLY EVER ONE FINGER: a two-finger gesture NEVER moves the
+//    camera target (tx/tz) — it writes dist/az/el only.
 //  - TWO FINGERS: pinch = camera distance (25–600 ft); twist = azimuth spin
 //    with the WORLD FOLLOWING THE FINGERS (clockwise twist turns the ground
 //    clockwise on screen, so az += twistDelta); pair vertical slide tilts
@@ -202,6 +204,13 @@ export default function Yard3D({
         cam.tz + cam.dist * ce * Math.cos(cam.az),
       );
       camera.lookAt(cam.tx, 0, cam.tz);
+      // Publish the camera state on the mount so the gesture contract is
+      // observable (e.g. two fingers must leave camTx/camTz untouched).
+      mount.dataset.camAz = String(cam.az);
+      mount.dataset.camEl = String(cam.el);
+      mount.dataset.camDist = String(cam.dist);
+      mount.dataset.camTx = String(cam.tx);
+      mount.dataset.camTz = String(cam.tz);
       renderer.render(scene, camera);
     };
 

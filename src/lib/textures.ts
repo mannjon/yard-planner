@@ -4,7 +4,7 @@
 // palette so both views read as the same yard.
 // ---------------------------------------------------------------------------
 
-import { DIRT_COLOR, LOT_H, LOT_W, PHOTO_H, PHOTO_ROT_DEG, TERRAIN_COLORS, type TerrainTile } from "./catalog";
+import { DIRT_COLOR, LOT_H, LOT_W, PHOTO_H, PHOTO_ROT_DEG, PHOTO_W, TERRAIN_COLORS, type TerrainTile } from "./catalog";
 
 /** Deterministic PRNG so textures are stable between renders. */
 export function mulberry32(seed: number) {
@@ -115,12 +115,40 @@ export function buildGroundCanvas(
   }
 
   if (mode === "photo" && photo) {
+    // Photo registration — the IDENTICAL mapping to the Top view's
+    // photoMatrix in Planner.tsx: image pixel (u, v) -> plan point
+    // ((u / W) * PHOTO_W, (1 - v / H) * PHOTO_H) rotated by PHOTO_ROT_DEG
+    // (plan degrees, CCW positive) about the SW corner -> canvas point.
+    // Built from three mapped corners so the two views agree by
+    // construction. (The previous hand-composed translate/rotate/scale
+    // drew the photo flipped north-south and with the rotation sign
+    // reversed versus the Top view.)
+    const W = photo.naturalWidth || 1439;
+    const H = photo.naturalHeight || 960;
+    const rad = (PHOTO_ROT_DEG * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const toCanvas = (u: number, v: number) => {
+      const ix = (u / W) * PHOTO_W;
+      const iy = (1 - v / H) * PHOTO_H;
+      return {
+        x: toCx(ix * cos - iy * sin),
+        y: toCy(ix * sin + iy * cos),
+      };
+    };
+    const A = toCanvas(0, 0);
+    const B = toCanvas(W, 0);
+    const C = toCanvas(0, H);
     ctx.save();
-    // Photo: south edge on y=0 spanning 156', rotated -0.79 deg, uniform scale.
-    ctx.translate(toCx(0), toCy(0));
-    ctx.rotate((PHOTO_ROT_DEG * Math.PI) / 180);
-    ctx.scale(1, -1); // into plan orientation (north up) inside canvas space
-    ctx.drawImage(photo, 0, 0, PHOTO_W_PLAN_W(), PHOTO_H * PX_PER_FT);
+    ctx.setTransform(
+      (B.x - A.x) / W,
+      (B.y - A.y) / W,
+      (C.x - A.x) / H,
+      (C.y - A.y) / H,
+      A.x,
+      A.y,
+    );
+    ctx.drawImage(photo, 0, 0);
     ctx.restore();
   }
 
@@ -132,8 +160,4 @@ export function buildGroundCanvas(
     ctx.restore();
   }
   return canvas;
-}
-
-function PHOTO_W_PLAN_W() {
-  return LOT_W * PX_PER_FT;
 }

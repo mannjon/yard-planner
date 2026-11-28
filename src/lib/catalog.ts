@@ -27,9 +27,15 @@ export const LOT_W = 156;
 export const LOT_H = 135;
 
 // Aerial photo registration: the photo's south edge lies on y = 0 spanning
-// the full 156' south fence, rotated -0.79 degrees, uniform scale, no warp.
+// the full 156' south fence, uniform scale, no warp.
 // PHOTO_H is derived from the image aspect (1439x960) at 156' wide.
-export const PHOTO_ROT_DEG = -0.79;
+// PHOTO_ROT_DEG is in PLAN degrees (y-up, CCW positive): +0.79. The value
+// was originally recorded as -0.79 from the Space version's SVG transform,
+// where rotate() runs in screen space (y-down); the same physical
+// registration is +0.79 in plan space. (In the image, the south fence
+// descends toward the east; a CCW plan rotation is what levels it onto
+// y = 0. Using -0.79 here tilts the photo ~1.6 degrees off the parcel.)
+export const PHOTO_ROT_DEG = 0.79;
 export const PHOTO_W = 156;
 export const PHOTO_H = (156 * 960) / 1439;
 
