@@ -1,0 +1,341 @@
+// Starter plant catalog for the Yard Planner.
+//
+// PLACEHOLDER SET: Jonathan will supply his real plant list later and
+// redesign these icons himself. Each plant has a footprint diameter in feet
+// (drawn at real scale on the plan) and a small stylized minimal line
+// drawing used both on the drawer tile and inside the placed circle.
+//
+// The last entries are hardscape components Jonathan asked to add
+// (2026-11-27): a 2x6x4 pressure treated board, an Oldcastle-style
+// paver block, and a pre-built U-shaped bed section made from those
+// pieces. They carry a rectangular footprint (w x h in feet)
+// instead of a round canopy, and render as filled rectangles on the plan.
+
+import type { ReactNode } from "react";
+
+export type PlantIconName =
+  | "shadeTree"
+  | "fruitTree"
+  | "berryBush"
+  | "shrub"
+  | "rose"
+  | "squash"
+  | "tomato"
+  | "cucumber"
+  | "pepper"
+  | "sunflower"
+  | "corn"
+  | "flower"
+  | "herb"
+  | "grapeVine"
+  | "board"
+  | "paver"
+  | "uShape";
+
+export interface PlantDef {
+  type: string;
+  /** Footprint diameter in feet (round items). For rectangular items this
+      is the longer side, used for label thresholds. */
+  diameter: number;
+  icon: PlantIconName;
+  /** Rectangular footprint width in feet (east-west), when not round. */
+  w?: number;
+  /** Rectangular footprint depth in feet (north-south), when not round. */
+  h?: number;
+  /** Size text shown on the tile / selected panel instead of "N′ spread". */
+  sizeLabel?: string;
+  /** Plan fill color override (hardscape items). */
+  fill?: string;
+  /** Plan outline color override (hardscape items). */
+  ring?: string;
+  /** Composite bed piece ("uShape"): drawn from several board/paver
+      sub-shapes instead of one filled rect. */
+  composite?: "uShape";
+}
+
+export const PLANTS: PlantDef[] = [
+  { type: "Shade Tree", diameter: 15, icon: "shadeTree" },
+  { type: "Fruit Tree", diameter: 12, icon: "fruitTree" },
+  { type: "Grape Vine", diameter: 6, icon: "grapeVine" },
+  { type: "Berry Bush", diameter: 4, icon: "berryBush" },
+  { type: "Shrub", diameter: 3, icon: "shrub" },
+  { type: "Rose Bush", diameter: 3, icon: "rose" },
+  { type: "Squash", diameter: 3, icon: "squash" },
+  { type: "Tomato", diameter: 2, icon: "tomato" },
+  { type: "Cucumber", diameter: 2, icon: "cucumber" },
+  { type: "Pepper", diameter: 1.5, icon: "pepper" },
+  { type: "Sunflower", diameter: 1.5, icon: "sunflower" },
+  { type: "Corn", diameter: 1, icon: "corn" },
+  { type: "Flower", diameter: 1, icon: "flower" },
+  { type: "Herb", diameter: 1, icon: "herb" },
+  // Hardscape components (added 2026-11-27 at Jonathan's request).
+  // 2x6x4 pressure treated board standing ON EDGE: it slots into the
+  // notched paver blocks to form a raised-bed / edging wall, so its ground
+  // footprint is 4' long x 1.5" thick (0.125'), standing ~5.5" tall.
+  {
+    type: "2x6 Board",
+    diameter: 4,
+    icon: "board",
+    w: 4,
+    h: 0.125,
+    sizeLabel: "4′ × 1.5″ on edge",
+    fill: "rgba(146, 102, 54, 0.6)",
+    ring: "#e8cf9f",
+  },
+  // Oldcastle planter/garden wall block from Jonathan's photo:
+  // 7.75" x 7.75" footprint (≈0.65'), 5.5" tall, notched interlock shape.
+  {
+    type: "Paver",
+    diameter: 0.65,
+    icon: "paver",
+    w: 0.65,
+    h: 0.65,
+    sizeLabel: "7.75″ × 7.75″",
+    fill: "rgba(148, 138, 128, 0.65)",
+    ring: "#e6ded2",
+  },
+  // Pre-built U-shaped bed section (added 2026-11-27 at Jonathan's
+  // request): three 4' boards ON EDGE — a back and two sides — joined by
+  // paver blocks at the two back corners, plus a paver at each open front
+  // end of the side boards. 4' wide x 4' deep overall, so custom-size
+  // beds are easy to build out from these.
+  {
+    type: "U Shape",
+    diameter: 4,
+    icon: "uShape",
+    w: 4,
+    h: 4,
+    sizeLabel: "4′ × 4′ bed section",
+    fill: "rgba(146, 102, 54, 0.6)",
+    ring: "#e8cf9f",
+    composite: "uShape",
+  },
+];
+
+export function plantByType(type: string): PlantDef {
+  return PLANTS.find((p) => p.type === type) ?? PLANTS[3]!;
+}
+
+// Minimal stroke glyphs in a 24x24 box. `currentColor` is the stroke color;
+// a few dots use a filled currentColor circle for fruit/berries.
+const GLYPHS: Record<PlantIconName, ReactNode> = {
+  shadeTree: (
+    <>
+      <path d="M12 21 V12" />
+      <path d="M12 15 L9 11" />
+      <path d="M12 14 L15 10" />
+      <circle cx="12" cy="7" r="4" />
+      <circle cx="7.5" cy="9.5" r="2.8" />
+      <circle cx="16.5" cy="9.5" r="2.8" />
+    </>
+  ),
+  fruitTree: (
+    <>
+      <path d="M12 21 V13" />
+      <path d="M12 16 L9.5 13" />
+      <circle cx="12" cy="8.5" r="5" />
+      <circle cx="10" cy="7" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="14" cy="9.5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="11.8" cy="11" r="0.9" fill="currentColor" stroke="none" />
+    </>
+  ),
+  berryBush: (
+    <>
+      <circle cx="8" cy="15" r="3.4" />
+      <circle cx="12" cy="13" r="4" />
+      <circle cx="16" cy="15" r="3.4" />
+      <circle cx="9.5" cy="13.5" r="0.85" fill="currentColor" stroke="none" />
+      <circle cx="13.5" cy="11.5" r="0.85" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="15.5" r="0.85" fill="currentColor" stroke="none" />
+      <path d="M3 21 H21" />
+    </>
+  ),
+  shrub: (
+    <>
+      <path d="M5 20 C4 13 7 9.5 12 9.5 C17 9.5 20 13 19 20 Z" />
+      <path d="M9 16 C9.5 13.5 11 12.5 12.5 12.5" />
+      <path d="M3 21 H21" />
+    </>
+  ),
+  rose: (
+    <>
+      <path d="M12 21 V12" />
+      <path d="M12 16.5 C9.5 16.5 8.2 15 8 13.5 C9.8 13.4 11.5 14.4 12 16.5 Z" />
+      <circle cx="12" cy="8" r="3.4" />
+      <circle cx="12" cy="8" r="1.3" />
+    </>
+  ),
+  squash: (
+    <>
+      <path d="M3 19 C6 15 9 20 12 16.5 C15 13.5 18 18 21 15.5" />
+      <path d="M7 15.5 C6 13 7.5 11.5 9.5 12 C10 14 8.8 15.5 7 15.5 Z" />
+      <path d="M16 13 C15.4 10.8 16.8 9.4 18.6 9.8 C19 12 17.7 13.2 16 13 Z" />
+      <circle cx="11" cy="18" r="2.1" />
+    </>
+  ),
+  tomato: (
+    <>
+      <path d="M12 21 V10" />
+      <path d="M12 15 C9.5 15 8 13.8 7.6 12.4 C9.4 12.3 11.3 13.2 12 15 Z" />
+      <path d="M12 13 C14 13 15.2 11.9 15.5 10.6 C13.9 10.5 12.4 11.4 12 13 Z" />
+      <circle cx="12" cy="17.5" r="0.1" fill="currentColor" />
+      <circle cx="15.8" cy="16" r="2.6" />
+      <path d="M14 13.8 L17.6 13.8" />
+    </>
+  ),
+  cucumber: (
+    <>
+      <path d="M9 21 C7.5 16.5 10.5 13.5 8.8 8.5 C8 6 9 4 10.5 3" />
+      <path d="M9.2 14 C6.8 14 5.4 12.8 5 11.2 C6.9 11.2 8.7 12.2 9.2 14 Z" />
+      <ellipse cx="15.5" cy="14.5" rx="2" ry="4.2" transform="rotate(18 15.5 14.5)" />
+    </>
+  ),
+  pepper: (
+    <>
+      <path d="M12 8.5 C11 6.5 11.5 4.5 13 3.5" />
+      <path d="M8.8 9.5 H15.2" />
+      <path d="M9.2 9.5 C8.2 13 8.8 17.5 12 20 C15.2 17.5 15.8 13 14.8 9.5 Z" />
+      <path d="M12 11 V17.5" />
+    </>
+  ),
+  sunflower: (
+    <>
+      <path d="M12 21 V13" />
+      <path d="M12 17 C9.6 17 8.2 15.8 7.8 14.2 C9.7 14.2 11.5 15.2 12 17 Z" />
+      <circle cx="12" cy="8.5" r="2.1" />
+      <path d="M12 3.4 V5" />
+      <path d="M12 12 V13.6" />
+      <path d="M6.9 8.5 H8.4" />
+      <path d="M15.6 8.5 H17.1" />
+      <path d="M8.4 4.9 L9.5 6" />
+      <path d="M14.5 11 L15.6 12.1" />
+      <path d="M15.6 4.9 L14.5 6" />
+      <path d="M9.5 11 L8.4 12.1" />
+    </>
+  ),
+  corn: (
+    <>
+      <path d="M12 21 V3.5" />
+      <path d="M12 6 C10 5 8.8 3.8 8.4 2.4 C10.2 2.6 11.6 3.8 12 6 Z" />
+      <path d="M12 6 C14 5 15.2 3.8 15.6 2.4 C13.8 2.6 12.4 3.8 12 6 Z" />
+      <ellipse cx="8.6" cy="13" rx="1.7" ry="3.2" transform="rotate(-22 8.6 13)" />
+      <ellipse cx="15.4" cy="11" rx="1.7" ry="3.2" transform="rotate(22 15.4 11)" />
+    </>
+  ),
+  flower: (
+    <>
+      <path d="M12 21 V13" />
+      <path d="M12 17 C9.8 17 8.5 15.9 8.1 14.4 C9.8 14.4 11.5 15.3 12 17 Z" />
+      <circle cx="12" cy="5.9" r="1.9" />
+      <circle cx="15" cy="8.3" r="1.9" />
+      <circle cx="13.9" cy="11.6" r="1.9" />
+      <circle cx="10.1" cy="11.6" r="1.9" />
+      <circle cx="9" cy="8.3" r="1.9" />
+      <circle cx="12" cy="8.8" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  herb: (
+    <>
+      <path d="M12 21 V5.5" />
+      <path d="M12 9 C9.8 9 8.4 7.9 8 6.2 C9.8 6.2 11.5 7.2 12 9 Z" />
+      <path d="M12 9 C14.2 9 15.6 7.9 16 6.2 C14.2 6.2 12.5 7.2 12 9 Z" />
+      <path d="M12 13.5 C9.8 13.5 8.4 12.4 8 10.7 C9.8 10.7 11.5 11.7 12 13.5 Z" />
+      <path d="M12 13.5 C14.2 13.5 15.6 12.4 16 10.7 C14.2 10.7 12.5 11.7 12 13.5 Z" />
+      <path d="M12 18 C10 18 8.8 17 8.4 15.6 C10 15.6 11.6 16.4 12 18 Z" />
+      <path d="M12 18 C14 18 15.2 17 15.6 15.6 C14 15.6 12.4 16.4 12 18 Z" />
+    </>
+  ),
+  grapeVine: (
+    <>
+      <path d="M4.5 21 V4.5" />
+      <path d="M2.5 6.5 H21.5" />
+      <path d="M4.5 6.5 C8 9 11 4.8 14.5 6.8" />
+      <path d="M16.5 6.5 V9" />
+      <circle cx="16.5" cy="10.8" r="1.7" />
+      <circle cx="14.9" cy="13" r="1.7" />
+      <circle cx="18.1" cy="13" r="1.7" />
+      <circle cx="16.5" cy="15.2" r="1.7" />
+    </>
+  ),
+  // A 2x6 standing ON EDGE, drawn as a long, low, narrow wall strip in
+  // slight perspective: the wide face runs the length, the thin top edge
+  // (the 1.5" thickness) sits above it, end grain at the left end.
+  board: (
+    <>
+      <path d="M3 10.5 H21 V15.5 H3 Z" />
+      <path d="M5 8.5 H23 L21 10.5 H3 Z" />
+      <path d="M5 8.5 V13.5 L3 15.5" />
+      <path d="M8.5 13 C12 12.6 16 13.2 19.5 12.8" opacity={0.6} />
+    </>
+  ),
+  // Oldcastle-style planter wall block from above: a square block with the
+  // interlocking notch cut into one side and the matching tongue on the
+  // other, as in Jonathan's photo.
+  paver: (
+    <>
+      <path d="M5 4.5 H19 V10 H16.2 V14 H19 V19.5 H5 V14 H7.8 V10 H5 Z" />
+      <path d="M5 4.5 H19" strokeDasharray="0" />
+      <path d="M8.5 7.5 H15.5" opacity={0.55} />
+    </>
+  ),
+  // U-shaped bed section from above: three thin board strips (back + two
+  // sides, open at the bottom) with square paver blocks at the two back
+  // corners and at the open front end of each side board.
+  uShape: (
+    <>
+      <path d="M4.5 3.5 H19.5 V6 H4.5 Z" />
+      <path d="M4.5 3.5 H7 V20.5 H4.5 Z" />
+      <path d="M17 3.5 H19.5 V20.5 H17 Z" />
+      <rect x="3.4" y="2.6" width="4.8" height="4.8" />
+      <rect x="15.8" y="2.6" width="4.8" height="4.8" />
+      <rect x="3.4" y="16.6" width="4.8" height="4.8" />
+      <rect x="15.8" y="16.6" width="4.8" height="4.8" />
+    </>
+  ),
+};
+
+/** The glyph paths alone, for embedding inside the plan's SVG at plan scale. */
+export function PlantGlyph({
+  icon,
+  strokeWidth = 1.6,
+}: {
+  icon: PlantIconName;
+  strokeWidth?: number;
+}) {
+  return (
+    <g
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {GLYPHS[icon]}
+    </g>
+  );
+}
+
+/** Standalone icon (drawer tiles, ghost) rendered as its own SVG. */
+export function PlantIcon({
+  icon,
+  size = 24,
+  color = "#e8dcc0",
+  strokeWidth = 1.6,
+}: {
+  icon: PlantIconName;
+  size?: number;
+  color?: string;
+  strokeWidth?: number;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      style={{ color }}
+      aria-hidden="true"
+    >
+      <PlantGlyph icon={icon} strokeWidth={strokeWidth} />
+    </svg>
+  );
+}

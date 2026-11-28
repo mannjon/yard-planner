@@ -25,3 +25,11 @@ body {
 * {
   -webkit-overflow-scrolling: touch;
 }
+
+/* Safe-area top padding (the planner header's pt-safe, from the Space
+   build's tailwindcss-safe-area utility). */
+@layer utilities {
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
