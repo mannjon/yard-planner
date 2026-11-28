@@ -252,6 +252,149 @@ export function plantByType(type: string): PlantDef {
   return PLANTS.find((p) => p.type === type) ?? PLANTS[3]!;
 }
 
+// Drawer categories (added 2026-11-28 at Jonathan's request): with 97
+// components the flat drawer list got too long to scroll, so the
+// drawer groups every component under one collapsible category
+// heading. Every PLANTS type appears in exactly one category, and
+// the order here is the drawer's display order.
+export interface PlantCategory {
+  name: string;
+  defs: PlantDef[];
+}
+
+const CATEGORY_TYPES: { name: string; types: string[] }[] = [
+  {
+    name: "Roses",
+    types: [
+      "Rose Bush",
+      "Classic Woman",
+      "French Lace",
+      "Earth Angel",
+      "Bolero",
+      "Top Cream",
+      "White O'Hara",
+      "Eden",
+      "Francis Meilland",
+      "Princesse Charlene de Monaco",
+      "Sweet Mademoiselle",
+      "Sunbelt Savannah",
+      "Pomponella",
+      "Dee-Lish",
+      "Parfuma Bliss",
+      "Iceberg Duo",
+      "Rose Quartz Duo",
+      "Peach Sunblaze",
+      "Koko Loko",
+      "Connie's Sandstorm",
+      "Julia's Rose",
+      "Romantica Ball Gown",
+      "Mutabilis",
+      "Sweet Drift",
+      "Popcorn Drift",
+      "Martha Stewart",
+      "Héloïse-Grace",
+      "Fashion Forward",
+      "Sitting Pretty",
+      "Summer Romance",
+      "True Serenity",
+      "Poseidon",
+      "Neptune",
+      "Sterling Silver",
+      "Rainy Blue",
+      "Michelangelo",
+      "Wilhelmina-Grace",
+      "Westerland",
+      "Cherry Parfait",
+      "Rock & Roll",
+      "Grateful Dead",
+      "Carefree Beauty",
+      "Friendly Purple",
+    ],
+  },
+  {
+    name: "Fruit Trees",
+    types: [
+      "Fruit Tree",
+      "Apple — Fuji",
+      "Apple — Gala",
+      "Apple — Liberty",
+      "Apple — Pink Lady",
+      "Apple — Wolf River",
+      "Apricot",
+      "Cherry, Tart — Montmorency",
+      "Dwarf Red Mulberry",
+      "Fuyu Persimmon",
+      "Jujube",
+      "Peach — Contender",
+      "Pear — Bartlett",
+      "Pear — Moonglow",
+      "Pear — Shinseiki",
+      "Plum — AU Rosa",
+      "Pawpaw",
+    ],
+  },
+  {
+    name: "Berries & Grapes",
+    types: [
+      "Berry Bush",
+      "Blackberry",
+      "Blueberry",
+      "Raspberry",
+      "Grape Vine",
+      "Grape — Moon Drop",
+    ],
+  },
+  {
+    name: "Garden",
+    types: ["Squash", "Tomato", "Cucumber", "Pepper", "Corn"],
+  },
+  {
+    name: "Herbs",
+    types: ["Herb"],
+  },
+  {
+    name: "Shrubs",
+    types: [
+      "Shrub",
+      "Annabelle Hydrangea",
+      "Azalea — Jubilee",
+      "Azalea — White",
+      "Gardenia",
+      "Tree Form Gardenia",
+      "Cinnamon Girl",
+      "Japanese Yew",
+      "Podocarpus — Roman Candle",
+      "Pringle Dwarf Yew",
+      "Croton",
+    ],
+  },
+  {
+    name: "Trees",
+    types: ["Shade Tree", "Majesty Palm"],
+  },
+  {
+    name: "Flowers & Grasses",
+    types: ["Flower", "Sunflower", "Pampas Grass", "Pink Muhly Grass", "Fern"],
+  },
+  {
+    name: "Pots",
+    types: ["Potted Cacti", "Aloe"],
+  },
+  {
+    name: "Hardscape",
+    types: ["2x6 Board", "Paver", "U Shape", "Arch Trellis", "Brick Ring"],
+  },
+];
+
+export const PLANT_CATEGORIES: PlantCategory[] = CATEGORY_TYPES.map(
+  ({ name, types }) => ({
+    name,
+    defs: types
+      .map((t) => PLANTS.find((p) => p.type === t))
+      .filter((d): d is PlantDef => d != null),
+  }),
+);
+
 // Minimal stroke glyphs in a 24x24 box. `currentColor` is the stroke color;
 // a few dots use a filled currentColor circle for fruit/berries.
 const GLYPHS: Record<PlantIconName, ReactNode> = {

@@ -8,7 +8,7 @@ useRef,
 useState,
 type PointerEvent as ReactPointerEvent,
 } from "react";
-import { PLANTS, PlantGlyph, PlantIcon, plantByType } from "./plants";
+import { PLANT_CATEGORIES, PlantGlyph, PlantIcon, plantByType } from "./plants";
 import { Yard3D } from "./Yard3D";
 
 // The aerial lives in the Next app's public/ folder.
@@ -717,6 +717,11 @@ export default function Planner({ email }: { email: string }) {
   // bottom-anchored panels hide for the duration.
   const [gesturing, setGesturing] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Drawer category accordion: the name of the one expanded category,
+  // or null when all are collapsed (the starting state). Tapping a
+  // category header expands it and collapses any other; tapping the
+  // expanded header collapses it again.
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
   // Drawer pull/swipe in flight: the drawer's translateX in px while a
   // handle pull or a frame/backdrop swipe is tracking the finger, or
   // null when the drawer is settled (open at 0, or closed/unmounted).
@@ -3110,27 +3115,70 @@ export default function Planner({ email }: { email: string }) {
             }}
           >
             <div className="flex flex-col gap-2">
-              {PLANTS.map((def) => (
-                <button
-                  key={def.type}
-                  type="button"
-                  aria-label={`Drag to place ${def.type}`}
-                  className="flex w-full items-center justify-center px-1 py-2"
-                  style={{
-                    background: "#595959",
-                    border: "1px solid #bfbfbf",
-                    borderRadius: 5,
-                    boxShadow: "3px 3px 0 0 #262626",
-                    // pan-y: the browser owns vertical scrolling from
-                    // the tile itself; horizontal moves stay with the
-                    // window watcher and become a component drag.
-                    touchAction: "pan-y",
-                  }}
-                  onPointerDown={(e) => onTilePointerDown(e, def.type)}
-                >
-                  <PlantIcon icon={def.icon} size={30} color="#f2ecd9" strokeWidth={1.5} />
-                </button>
-              ))}
+              {PLANT_CATEGORIES.map((cat) => {
+                const open = openCategory === cat.name;
+                return (
+                  <div key={cat.name} className="flex flex-col gap-2">
+                    {/* Category header: a plain tap toggle for the
+                        accordion. It carries no pointer handling of
+                        its own beyond the click — vertical drags on it
+                        scroll the list natively (pan-y), exactly like
+                        the gaps between tiles. */}
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      className="flex w-full items-center justify-between px-1 py-1"
+                      style={{ touchAction: "pan-y" }}
+                      onClick={() =>
+                        setOpenCategory(open ? null : cat.name)
+                      }
+                    >
+                      <span className="text-[11px] font-medium tracking-wide text-[#d8d2c0]">
+                        {cat.name}
+                      </span>
+                      <svg
+                        width="8"
+                        height="12"
+                        viewBox="0 0 10 16"
+                        fill="none"
+                        stroke="#a8a294"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                        style={{
+                          transform: open ? "rotate(90deg)" : undefined,
+                          transition: "transform 120ms ease-out",
+                        }}
+                      >
+                        <path d="M2 2 L8 8 L2 14" />
+                      </svg>
+                    </button>
+                    {open &&
+                      cat.defs.map((def) => (
+                        <button
+                          key={def.type}
+                          type="button"
+                          aria-label={`Drag to place ${def.type}`}
+                          className="flex w-full items-center justify-center px-1 py-2"
+                          style={{
+                            background: "#595959",
+                            border: "1px solid #bfbfbf",
+                            borderRadius: 5,
+                            boxShadow: "3px 3px 0 0 #262626",
+                            // pan-y: the browser owns vertical scrolling from
+                            // the tile itself; horizontal moves stay with the
+                            // window watcher and become a component drag.
+                            touchAction: "pan-y",
+                          }}
+                          onPointerDown={(e) => onTilePointerDown(e, def.type)}
+                        >
+                          <PlantIcon icon={def.icon} size={30} color="#f2ecd9" strokeWidth={1.5} />
+                        </button>
+                      ))}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </aside>
