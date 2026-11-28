@@ -375,13 +375,16 @@ interface Transform {
 //     the FOCUSED component (15° snaps) whenever one is focused —
 //     the fingers do NOT need to touch the piece, or even be near
 //     it; the target is the focus, not the touch points. With
-//     nothing focused, the twist rotates the view.
+//     nothing focused, the twist rotates the view — unless pieces
+//     are highlighted: while a component is active OR highlighted,
+//     the twist NEVER rotates the view (Jonathan, 2026-11-28); with
+//     a highlight but no focus, the twist does nothing at all.
 //   - PAN IS UNCONDITIONAL. A one-finger drag on empty yard always
 //     pans, in every state; selection never gates it. A second finger
 //     landing mid component-drag abandons the drag instantly (the
 //     component stays exactly where it was) and the gesture becomes
-//     the view's pinch/twist — a drag interruption never yields a
-//     component-rotation session.
+//     the view's pinch/twist — the twist targeting the focus as
+//     usual, since the dragged component IS the focused one.
 //   - FOCUS IS A REAL, PERSISTENT SELECTION — AND IT GATES
 //     MANIPULATION. A TAP on a component focuses it (decided on
 //     release, within the tap threshold); the focus PERSISTS after
@@ -409,9 +412,11 @@ interface Transform {
 //     never the pinch or the pan. The press-and-hold highlight set
 //     may also persist visually — Remove runs off it when pieces
 //     are highlighted and off the focused component otherwise, GRP
-//     runs off it — but it likewise never captures or blocks a
-//     gesture: pan and pinch work identically whether or not pieces
-//     are highlighted.
+//     runs off it — and, like the focus, it claims the TWIST while
+//     it is non-empty: a twist with pieces highlighted never
+//     rotates the view (it rotates the focused component when one
+//     is focused, and is otherwise dropped). Pan and pinch work
+//     identically whether or not pieces are highlighted.
 // ---------------------------------------------------------------------------
 
 interface TrackedPointer {
@@ -492,15 +497,25 @@ interface TwoGesture {
       focus, not the fingers: the twist rotates the focused
       component (or its group) in 15° snaps while the pinch STILL
       zooms the view and the view does not turn, no matter where on
-      the yard the two fingers landed. A component drag interrupted
-      mid-move, and a paint stroke, never create one. Null = the
-      twist rotates the view (the pinch zooms it either way). */
+      the yard the two fingers landed. A paint stroke never creates
+      one. Null = the twist rotates the view — unless blockViewTwist
+      is set, in which case the twist does nothing (the pinch zooms
+      the view either way). */
   comp: {
     members: Array<{ id: number; x: number; y: number; rot: number }>;
     pivotX: number;
     pivotY: number;
     accumDeg: number;
   } | null;
+  /** True when the press-and-hold HIGHLIGHT set was non-empty as
+      this two-pointer gesture began: the twist then NEVER rotates
+      the view (Jonathan, 2026-11-28: while a component is active or
+      highlighted, don't rotate the screen until it is not active).
+      With no comp session to spend the twist on, the twist is
+      simply dropped. Captured once, here, so the state at the
+      gesture's start governs the whole gesture; the pinch zooms
+      the view regardless. */
+  blockViewTwist: boolean;
 }
 
 interface PointerSession {
@@ -508,6 +523,18 @@ interface PointerSession {
   mode: "idle" | "one" | "two" | "inert";
   one: OneGesture | null;
   two: TwoGesture | null;
+  /** A one-finger drag on empty ground (or a travelled press on an
+      unfocused component) is clicking off: it ends the focus. But
+      while the gesture is in flight the deselect is only PENDING —
+      it is applied when the gesture finishes as a one-pointer
+      gesture (finishOnePointer), and discarded if a second finger
+      lands (abandonOnePointer), so the focus is still live when the
+      two-pointer session decides what the twist targets. Applying
+      it mid-drag destroyed the focus before the second finger could
+      land: the first finger's own few px of travel while the second
+      finger comes down deselected the piece, and the twist then
+      rotated the view instead of the component. */
+  deselectPending: boolean;
 }
 
 /**
@@ -738,6 +765,7 @@ export default function Planner({ email }: { email: string }) {
     mode: "idle",
     one: null,
     two: null,
+    deselectPending: false,
   });
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Dragged components are driven by direct DOM transform writes (see
@@ -1334,6 +1362,10 @@ export default function Planner({ email }: { email: string }) {
     const s = sessionRef.current;
     const g = s.one;
     s.one = null;
+    // A second finger landed: the abandoned press never resolves as
+    // a click-off, so its pending deselect is discarded — the focus
+    // stays live for the two-pointer session that replaces it.
+    s.deselectPending = false;
     clearHoldTimer();
     if (!g) return;
     if (g.kind === "paint") {
@@ -1490,11 +1522,12 @@ export default function Planner({ email }: { email: string }) {
     // pointerdown: the focus has to survive this press in case a
     // second finger lands and turns it into a twist on the focused
     // component (the twist targets the FOCUS, wherever the fingers
-    // are). Clicking off still deselects — the focus clears the
-    // moment this press resolves: a drag crossing the tap threshold
-    // clears it in the move handler (the pan itself is
-    // unconditional and runs identically either way), and a tap
-    // clears it on release in finishOnePointer.
+    // are). Clicking off still deselects — the focus clears when
+    // this press resolves: a drag crossing the tap threshold marks
+    // the deselect pending in the move handler and finishOnePointer
+    // applies it on release if the gesture stayed one-pointer (the
+    // pan itself is unconditional and runs identically either way),
+    // and a tap clears it on release in finishOnePointer.
     s.one = {
       kind: "pan",
       id: e.pointerId,
@@ -1536,7 +1569,9 @@ export default function Planner({ email }: { email: string }) {
       interrupted press — the FOCUSED component itself, wherever the
       fingers landed (see focusedCompSource). Nothing focused, or a
       paint stroke in flight, means no target: the twist turns the
-      view. Nothing here can stop the pinch from zooming the view. */
+      view — unless the highlight set is non-empty, which blocks
+      the view twist outright (see TwoGesture.blockViewTwist).
+      Nothing here can stop the pinch from zooming the view. */
   const beginTwoPointer = (
     compSource: {
       members: Array<{ id: number; x: number; y: number; rot: number }>;
@@ -1565,6 +1600,10 @@ export default function Planner({ email }: { email: string }) {
       startCx: (a.x + b.x) / 2,
       startCy: (a.y + b.y) / 2,
       comp,
+      // The highlight set as this gesture begins: while pieces are
+      // highlighted, the twist may not rotate the view either (see
+      // TwoGesture.blockViewTwist).
+      blockViewTwist: highlighted.size > 0,
     };
     s.mode = "two";
   };
@@ -1601,6 +1640,16 @@ export default function Planner({ email }: { email: string }) {
     s.one = null;
     if (!g) return;
     clearHoldTimer();
+    if (s.deselectPending) {
+      // The gesture travelled like a click-off drag (see
+      // PointerSession.deselectPending): it finished as a
+      // one-pointer gesture, so the pending deselect lands now —
+      // the same end state as clearing the focus mid-drag, except
+      // the focus survived long enough for a second finger to have
+      // claimed the twist instead.
+      s.deselectPending = false;
+      setSelectedId(null);
+    }
     if (g.kind === "paint") {
       commitStroke();
     } else if (g.kind === "press") {
@@ -1719,19 +1768,21 @@ export default function Planner({ email }: { email: string }) {
       // unfocused component) falls back to the focus itself via
       // focusedCompSource, so the twist rotates the focused piece
       // even with both fingers on empty yard far from it. A
-      // component DRAG interrupted by the second finger still yields
-      // NO target: abandonOnePointer reverts the piece to its exact
-      // start position (it stays put — no jump) and the gesture
-      // becomes the view's pinch / twist, full stop. A paint stroke
-      // likewise yields no target (painting already dropped the
-      // focus when the stroke began). Focus itself persists through
+      // component DRAG interrupted by the second finger falls back
+      // to the focus too: abandonOnePointer reverts the piece to
+      // its exact start position (it stays put — no jump), and the
+      // twist rotates the focused piece from there — while a
+      // component is active, the twist never turns the view
+      // (Jonathan's rule, 2026-11-28). A paint stroke yields no
+      // target (painting already dropped the focus when the stroke
+      // began). Focus itself persists through
       // the two-pointer gesture — it never needs clearing, because
       // the pinch zooms the view regardless.
       const g = s.one;
       const compSource =
         g && g.kind === "plant" && !g.moved && !g.held
           ? { members: g.members }
-          : g && (g.kind === "paint" || (g.kind === "plant" && g.moved))
+          : g && g.kind === "paint"
             ? null
             : focusedCompSource();
       abandonOnePointer();
@@ -1793,9 +1844,11 @@ export default function Planner({ email }: { email: string }) {
       // The twist turns the VIEW — unless a component is targeted
       // (cr set: the focused component, wherever the fingers are),
       // in which case the twist is spent on the component below and
-      // the view's rotation is left alone. The pinch above applied
-      // either way.
-      if (!cr && dAngle !== 0) {
+      // the view's rotation is left alone — or the highlight set
+      // was non-empty as the gesture began (blockViewTwist: while
+      // pieces are highlighted, the screen does not rotate either).
+      // The pinch above applied either way.
+      if (!cr && !two.blockViewTwist && dAngle !== 0) {
         next = rotateAt(next, anchorX, anchorY, dAngle);
       }
       setView(clampView(next, size.w, size.h));
@@ -1860,11 +1913,13 @@ export default function Planner({ email }: { email: string }) {
         ) {
           g.moved = true;
           // The press has become a genuine drag on empty ground:
-          // that is clicking off, so any component focus ends here
-          // (a press that never travels keeps the focus, so a second
-          // finger can still turn it into a twist on the focused
-          // component).
-          setSelectedId(null);
+          // that is clicking off, so any component focus ends — but
+          // only when this gesture finishes as a one-pointer gesture
+          // (finishOnePointer applies it). Until then the deselect
+          // is pending: if a second finger lands first, the focus
+          // must still be live for the twist to target the piece,
+          // not the view.
+          s.deselectPending = true;
         }
         translateViewBy(dx, dy);
       }
@@ -1886,7 +1941,11 @@ export default function Planner({ email }: { email: string }) {
       ) {
         g.moved = true;
         clearHoldTimer();
-        setSelectedId(null);
+        // Clicking off, exactly like the empty-ground drag: the
+        // deselect is pending until the gesture finishes as a
+        // one-pointer gesture — never applied mid-gesture, so a
+        // second finger can still claim the twist for the focus.
+        s.deselectPending = true;
       }
       if (dx !== 0 || dy !== 0) translateViewBy(dx, dy);
       return;
@@ -1969,6 +2028,7 @@ export default function Planner({ email }: { email: string }) {
       s.one = null;
       s.two = null;
       s.mode = "idle";
+      s.deselectPending = false;
       clearHoldTimer();
       setGesturing(false);
     }
