@@ -28,6 +28,13 @@ export type PlantIconName =
   | "flower"
   | "herb"
   | "grapeVine"
+  | "bloomShrub"
+  | "grass"
+  | "evergreen"
+  | "palm"
+  | "cactus"
+  | "aloe"
+  | "fern"
   | "board"
   | "paver"
   | "uShape"
@@ -70,6 +77,47 @@ export const PLANTS: PlantDef[] = [
   { type: "Corn", diameter: 1, icon: "corn" },
   { type: "Flower", diameter: 1, icon: "flower" },
   { type: "Herb", diameter: 1, icon: "herb" },
+  // Shokudex plants (added 2026-11-28 at Jonathan's request): every
+  // plant in the Shokudex (repo mannjon/shokudex — index.html roster
+  // plus the landscaping-sun-planner.html set). Diameter is the
+  // midpoint of the dex's mature width range in feet; the six
+  // sun-planner-only plants use that file's width.
+  { type: "Annabelle Hydrangea", diameter: 5, icon: "bloomShrub" },
+  { type: "Apple — Fuji", diameter: 16.5, icon: "fruitTree" },
+  { type: "Apple — Gala", diameter: 15, icon: "fruitTree" },
+  { type: "Apple — Liberty", diameter: 13.5, icon: "fruitTree" },
+  { type: "Apple — Pink Lady", diameter: 13.5, icon: "fruitTree" },
+  { type: "Apple — Wolf River", diameter: 20, icon: "fruitTree" },
+  { type: "Apricot", diameter: 17.5, icon: "fruitTree" },
+  { type: "Azalea — Jubilee", diameter: 4, icon: "bloomShrub" },
+  { type: "Azalea — White", diameter: 3.5, icon: "bloomShrub" },
+  { type: "Blackberry", diameter: 5, icon: "berryBush" },
+  { type: "Blueberry", diameter: 6, icon: "berryBush" },
+  { type: "Cherry, Tart — Montmorency", diameter: 17.5, icon: "fruitTree" },
+  { type: "Cinnamon Girl", diameter: 3.5, icon: "evergreen" },
+  { type: "Dwarf Red Mulberry", diameter: 8, icon: "fruitTree" },
+  { type: "Fuyu Persimmon", diameter: 22.5, icon: "fruitTree" },
+  { type: "Gardenia", diameter: 5, icon: "bloomShrub" },
+  { type: "Grape — Moon Drop", diameter: 16, icon: "grapeVine" },
+  { type: "Japanese Yew", diameter: 10, icon: "evergreen" },
+  { type: "Jujube", diameter: 15, icon: "fruitTree" },
+  { type: "Pampas Grass", diameter: 5, icon: "grass" },
+  { type: "Peach — Contender", diameter: 13.5, icon: "fruitTree" },
+  { type: "Pear — Bartlett", diameter: 15.5, icon: "fruitTree" },
+  { type: "Pear — Moonglow", diameter: 13.5, icon: "fruitTree" },
+  { type: "Pear — Shinseiki", diameter: 12.5, icon: "fruitTree" },
+  { type: "Pink Muhly Grass", diameter: 2.5, icon: "grass" },
+  { type: "Plum — AU Rosa", diameter: 16.5, icon: "fruitTree" },
+  { type: "Podocarpus — Roman Candle", diameter: 2.5, icon: "evergreen" },
+  { type: "Pringle Dwarf Yew", diameter: 3.5, icon: "evergreen" },
+  { type: "Raspberry", diameter: 4, icon: "berryBush" },
+  { type: "Tree Form Gardenia", diameter: 2.5, icon: "bloomShrub" },
+  { type: "Pawpaw", diameter: 15, icon: "fruitTree" },
+  { type: "Majesty Palm", diameter: 8, icon: "palm" },
+  { type: "Croton", diameter: 3, icon: "shrub" },
+  { type: "Potted Cacti", diameter: 2, icon: "cactus" },
+  { type: "Aloe", diameter: 2, icon: "aloe" },
+  { type: "Fern", diameter: 2, icon: "fern" },
   // Hardscape components (added 2026-11-27 at Jonathan's request).
   // 2x6x4 pressure treated board standing ON EDGE: it slots into the
   // notched paver blocks to form a raised-bed / edging wall, so its ground
@@ -287,6 +335,78 @@ const GLYPHS: Record<PlantIconName, ReactNode> = {
       <circle cx="14.9" cy="13" r="1.7" />
       <circle cx="18.1" cy="13" r="1.7" />
       <circle cx="16.5" cy="15.2" r="1.7" />
+    </>
+  ),
+  // Flowering shrub: the shrub dome carrying a few round blooms
+  // (hydrangea, azalea, gardenia in the Shokudex set).
+  bloomShrub: (
+    <>
+      <path d="M5 20 C4 13 7 9.5 12 9.5 C17 9.5 20 13 19 20 Z" />
+      <circle cx="9" cy="13.5" r="1.6" />
+      <circle cx="14.6" cy="12.6" r="1.9" />
+      <circle cx="13" cy="16.6" r="1.5" />
+      <path d="M3 21 H21" />
+    </>
+  ),
+  // Ornamental grass: a fan of arching blades (pampas, muhly).
+  grass: (
+    <>
+      <path d="M12 21 C11.4 15 11.4 9 12 3.8" />
+      <path d="M9.6 21 C8.6 15.5 6.6 10.8 3.8 7.8" />
+      <path d="M14.4 21 C15.4 15.5 17.4 10.8 20.2 7.8" />
+      <path d="M6.9 21 C6.6 17 5.6 13.4 3.9 10.8" />
+      <path d="M17.1 21 C17.4 17 18.4 13.4 20.1 10.8" />
+    </>
+  ),
+  // Evergreen conifer: two stacked tiers on a short trunk (yews,
+  // podocarpus, distylium in the Shokudex set).
+  evergreen: (
+    <>
+      <path d="M12 2.8 L17 9.5 H7 Z" />
+      <path d="M12 7.2 L18.5 15 H5.5 Z" />
+      <path d="M12 15 V21" />
+      <path d="M9.5 21 H14.5" />
+    </>
+  ),
+  // Palm: a curving trunk topped with fanning fronds and two nuts.
+  palm: (
+    <>
+      <path d="M10.8 21 C11.4 16 12 11.5 12.6 8" />
+      <path d="M12.6 8 C9.8 5.2 6.2 4.6 3.4 6.2" />
+      <path d="M12.6 8 C11.8 4.6 13 2.6 15.2 1.8" />
+      <path d="M12.6 8 C15.6 5.4 18.9 5.2 21.2 6.8" />
+      <path d="M12.6 8 C10.4 6.4 7.8 6.2 5.8 7.4" />
+      <circle cx="11.6" cy="9.2" r="1" />
+      <circle cx="13.8" cy="9.4" r="1" />
+    </>
+  ),
+  // Potted cacti: a ribbed column with one arm, sitting in a pot.
+  cactus: (
+    <>
+      <path d="M10.2 16.5 V7.8 C10.2 6.4 11 5.5 12 5.5 C13 5.5 13.8 6.4 13.8 7.8 V16.5" />
+      <path d="M10.2 11.5 H8.4 C7.5 11.5 6.9 10.9 6.9 10 V8.2" />
+      <path d="M13.8 13.5 H15.6 C16.5 13.5 17.1 12.9 17.1 12 V10.2" />
+      <path d="M8.2 16.5 H15.8 L15 21 H9 Z" />
+    </>
+  ),
+  // Aloe: a rosette of pointed leaves rising from a pot.
+  aloe: (
+    <>
+      <path d="M12 17 C11.2 13.5 11.2 9.5 12 5.8 C12.8 9.5 12.8 13.5 12 17 Z" />
+      <path d="M10.8 17 C9 13.8 7 11.6 4.6 10.2 C7.8 10.4 9.9 12.8 10.8 17 Z" />
+      <path d="M13.2 17 C15 13.8 17 11.6 19.4 10.2 C16.2 10.4 14.1 12.8 13.2 17 Z" />
+      <path d="M8.4 17 H15.6 L14.8 21 H9.2 Z" />
+    </>
+  ),
+  // Fern: arching fronds over a low crown.
+  fern: (
+    <>
+      <path d="M12 21 V9" />
+      <path d="M12 14 C9.2 13.4 7 11.6 5.9 8.6" />
+      <path d="M12 14 C14.8 13.4 17 11.6 18.1 8.6" />
+      <path d="M12 11 C9.9 10.1 8.3 8.4 7.5 5.8" />
+      <path d="M12 11 C14.1 10.1 15.7 8.4 16.5 5.8" />
+      <path d="M7 21 H17" />
     </>
   ),
   // A 2x6 standing ON EDGE, drawn as a long, low, narrow wall strip in

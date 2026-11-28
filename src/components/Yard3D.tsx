@@ -554,6 +554,95 @@ function buildPlant(plantType: string): THREE.Group {
       g.add(canopy(0.3, "#57a047", 0, 0.8, 0, 0.8));
       break;
     }
+    case "bloomShrub": {
+      g.add(canopy(d / 2, "#3e7a2e", 0, d / 2 + 0.3, 0));
+      dots(g, 0, d / 2 + 0.3, 0, d / 2, "#ece7da", 0.17, 8, 61);
+      break;
+    }
+    case "grass": {
+      const h = Math.max(1.6, d * 0.9);
+      g.add(canopy(d / 2.6, "#557d31", 0, 0.3, 0, 0.5));
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2;
+        const blade = mesh(
+          new THREE.ConeGeometry(0.09, h, 5),
+          k % 2 ? "#67963c" : "#598636",
+          Math.cos(a) * d * 0.16,
+          h / 2,
+          Math.sin(a) * d * 0.16,
+        );
+        blade.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38);
+        g.add(blade);
+      }
+      g.add(mesh(new THREE.ConeGeometry(0.1, h * 1.15, 5), "#67963c", 0, (h * 1.15) / 2, 0));
+      break;
+    }
+    case "evergreen": {
+      const h = Math.max(1.8, d * 1.1);
+      g.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.7, 6), "#5a4230", 0, 0.35, 0));
+      g.add(mesh(new THREE.ConeGeometry(d / 2, h * 0.62, 8), "#2c5a2e", 0, 0.5 + h * 0.31, 0));
+      g.add(mesh(new THREE.ConeGeometry(d / 3.2, h * 0.5, 8), "#336633", 0, 0.5 + h * 0.62, 0));
+      break;
+    }
+    case "palm": {
+      g.add(mesh(new THREE.CylinderGeometry(0.14, 0.22, 4.4, 7), "#7a6248", 0, 2.2, 0));
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const frond = canopy(
+          1.5,
+          k % 2 ? "#3f8a3a" : "#357a32",
+          Math.cos(a) * 1.35,
+          4.75,
+          Math.sin(a) * 1.35,
+          0.3,
+        );
+        frond.scale.x = 1.5;
+        g.add(frond);
+      }
+      g.add(canopy(0.7, "#478f3e", 0, 4.45, 0, 0.7));
+      break;
+    }
+    case "cactus": {
+      g.add(mesh(new THREE.CylinderGeometry(0.62, 0.45, 0.7, 10), "#a15c38", 0, 0.35, 0));
+      g.add(mesh(new THREE.CylinderGeometry(0.26, 0.3, 1.7, 8), "#3e7d3a", 0, 1.55, 0));
+      g.add(mesh(new THREE.SphereGeometry(0.26, 8, 6), "#3e7d3a", 0, 2.4, 0));
+      const arm = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.8, 6), "#3e7d3a", 0.42, 1.55, 0);
+      g.add(arm);
+      break;
+    }
+    case "aloe": {
+      g.add(mesh(new THREE.CylinderGeometry(0.55, 0.4, 0.6, 10), "#a15c38", 0, 0.3, 0));
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const leaf = mesh(
+          new THREE.ConeGeometry(0.13, 1.05, 5),
+          k % 2 ? "#4d8a52" : "#437a47",
+          Math.cos(a) * 0.22,
+          0.95,
+          Math.sin(a) * 0.22,
+        );
+        leaf.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+        g.add(leaf);
+      }
+      g.add(mesh(new THREE.ConeGeometry(0.14, 1.25, 5), "#4d8a52", 0, 1.1, 0));
+      break;
+    }
+    case "fern": {
+      g.add(canopy(0.5, "#2f7031", 0, 0.28, 0, 0.55));
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2;
+        const frond = mesh(
+          new THREE.ConeGeometry(0.07, 1.5, 4),
+          k % 2 ? "#3c8540" : "#347a38",
+          Math.cos(a) * 0.3,
+          0.62,
+          Math.sin(a) * 0.3,
+        );
+        frond.rotation.set(Math.sin(a) * 0.65, 0, -Math.cos(a) * 0.65);
+        g.add(frond);
+      }
+      break;
+    }
     case "board": {
       g.add(boardMesh(def.w ?? 4));
       break;
