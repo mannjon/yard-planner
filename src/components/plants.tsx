@@ -30,7 +30,9 @@ export type PlantIconName =
   | "grapeVine"
   | "board"
   | "paver"
-  | "uShape";
+  | "uShape"
+  | "archTrellis"
+  | "brickRing";
 
 export interface PlantDef {
   type: string;
@@ -48,9 +50,9 @@ export interface PlantDef {
   fill?: string;
   /** Plan outline color override (hardscape items). */
   ring?: string;
-  /** Composite bed piece ("uShape"): drawn from several board/paver
-      sub-shapes instead of one filled rect. */
-  composite?: "uShape";
+  /** Composite piece ("uShape" bed section, "archTrellis", "brickRing"):
+      drawn from several sub-shapes instead of one filled rect / disc. */
+  composite?: "uShape" | "archTrellis" | "brickRing";
 }
 
 export const PLANTS: PlantDef[] = [
@@ -109,6 +111,36 @@ export const PLANTS: PlantDef[] = [
     fill: "rgba(146, 102, 54, 0.6)",
     ring: "#e8cf9f",
     composite: "uShape",
+  },
+  // Black metal garden arch with a raised planter box at each foot
+  // (added 2026-11-28 at Jonathan's request, from his product
+  // reference): 118.09" overall length, 86.6" clear opening between
+  // the planters, 94.5" tall. Each planter is (118.09 − 86.6) / 2 ≈
+  // 15.7" square in plan, so the footprint depth is taken as 15.75".
+  {
+    type: "Arch Trellis",
+    diameter: 118.09 / 12,
+    icon: "archTrellis",
+    w: 118.09 / 12,
+    h: 15.75 / 12,
+    sizeLabel: "118″ arch · 94.5″ tall",
+    fill: "rgba(32, 30, 28, 0.88)",
+    ring: "#cfc8b8",
+    composite: "archTrellis",
+  },
+  // One-course ring of standard bricks around a tree (added
+  // 2026-11-28 at Jonathan's request, from his photo): 6' outside
+  // diameter, ~4" wall (one brick width), 2.25" tall (one brick laid
+  // flat). The component is the ring itself — the interior stays
+  // open so the yard shows through.
+  {
+    type: "Brick Ring",
+    diameter: 6,
+    icon: "brickRing",
+    sizeLabel: "6′ diameter ring",
+    fill: "rgba(154, 79, 56, 0.92)",
+    ring: "#5f3423",
+    composite: "brickRing",
   },
 ];
 
@@ -290,6 +322,34 @@ const GLYPHS: Record<PlantIconName, ReactNode> = {
       <rect x="15.8" y="2.6" width="4.8" height="4.8" />
       <rect x="3.4" y="16.6" width="4.8" height="4.8" />
       <rect x="15.8" y="16.6" width="4.8" height="4.8" />
+    </>
+  ),
+  // Garden arch trellis, front elevation: two uprights curving over
+  // the top, a side rail on each upright, and a planter block at
+  // each foot.
+  archTrellis: (
+    <>
+      <path d="M5 17.5 V10 C5 5.8 8.2 3.8 12 3.8 C15.8 3.8 19 5.8 19 10 V17.5" />
+      <path d="M5 13 H7.4" />
+      <path d="M16.6 13 H19" />
+      <rect x="3.2" y="17.5" width="3.8" height="3.8" />
+      <rect x="17" y="17.5" width="3.8" height="3.8" />
+    </>
+  ),
+  // Brick ring from above: two concentric circles (the ring wall)
+  // with radial mortar joints.
+  brickRing: (
+    <>
+      <circle cx="12" cy="12" r="8.2" />
+      <circle cx="12" cy="12" r="5.8" />
+      <path d="M12 3.8 V6.2" />
+      <path d="M12 17.8 V20.2" />
+      <path d="M3.8 12 H6.2" />
+      <path d="M17.8 12 H20.2" />
+      <path d="M16.1 7.9 L17.8 6.2" />
+      <path d="M7.9 16.1 L6.2 17.8" />
+      <path d="M16.1 16.1 L17.8 17.8" />
+      <path d="M7.9 7.9 L6.2 6.2" />
     </>
   ),
 };

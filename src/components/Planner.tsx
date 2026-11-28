@@ -551,6 +551,87 @@ function UShapeArt({
   );
 }
 
+/**
+ * The Arch Trellis drawn in plan, in local feet centered on the
+ * placement: a dark planter box at each end (square in plan, the
+ * footprint depth) with the black arch frame as a thin line down
+ * the centerline connecting them.
+ */
+function ArchTrellisArt({
+  planterFill,
+  planterRing,
+  sel,
+}: {
+  planterFill: string;
+  planterRing: string;
+  sel: boolean;
+}) {
+  const def = plantByType("Arch Trellis");
+  const w = def.w ?? 118.09 / 12;
+  const h = def.h ?? 15.75 / 12;
+  const s = h; // planter boxes are square in plan (~15.7")
+  const hw = w / 2;
+  const hh = h / 2;
+  const sw = sel ? 0.06 : 0.035;
+  const box = { fill: planterFill, stroke: planterRing, strokeWidth: sw };
+  return (
+    <>
+      {/* Arch frame from above: a thin line down the centerline,
+          running planter center to planter center. */}
+      <line
+        x1={-hw + s / 2}
+        y1={0}
+        x2={hw - s / 2}
+        y2={0}
+        stroke="#17161a"
+        strokeWidth={0.09}
+      />
+      {/* Planter boxes at the two feet */}
+      <rect x={-hw} y={-hh} width={s} height={h} {...box} />
+      <rect x={hw - s} y={-hh} width={s} height={h} {...box} />
+    </>
+  );
+}
+
+/**
+ * The Brick Ring drawn in plan, in local feet centered on the
+ * placement: ~28 individual bricks as annular segments with radial
+ * mortar joints, 6' outside diameter, ~4" wall. The interior is
+ * left empty — the yard shows through.
+ */
+function BrickRingArt({
+  brickFill,
+  brickRing,
+  sel,
+}: {
+  brickFill: string;
+  brickRing: string;
+  sel: boolean;
+}) {
+  const R = 3; // outer radius, feet (6' diameter)
+  const rIn = R - 4 / 12; // wall is one brick width (~4")
+  const n = 28;
+  const step = (Math.PI * 2) / n;
+  const gap = 0.014; // radial mortar joint, radians (~3/8" at the wall)
+  const pt = (r: number, a: number) =>
+    `${(r * Math.cos(a)).toFixed(3)},${(r * Math.sin(a)).toFixed(3)}`;
+  const bricks = [];
+  for (let i = 0; i < n; i++) {
+    const a0 = i * step + gap / 2;
+    const a1 = (i + 1) * step - gap / 2;
+    bricks.push(
+      <path
+        key={i}
+        d={`M${pt(R, a0)} A${R},${R} 0 0 1 ${pt(R, a1)} L${pt(rIn, a1)} A${rIn},${rIn} 0 0 0 ${pt(rIn, a0)} Z`}
+        fill={brickFill}
+        stroke={brickRing}
+        strokeWidth={sel ? 0.03 : 0.02}
+      />,
+    );
+  }
+  return <>{bricks}</>;
+}
+
 export default function Planner({ email }: { email: string }) {
   // The layout, loaded once from /api/layout and kept in local state;
   // mutations below apply changes locally and persist them through the
@@ -1699,7 +1780,11 @@ export default function Planner({ email }: { email: string }) {
       const rect = el.getBoundingClientRect();
       const anchorX = two.startCx - rect.left;
       const anchorY = two.startCy - rect.top;
-      let next = zoomAt(v, anchorX, anchorY, dist / two.dist);
+      // Zoom gain (Jonathan, 2026-11-28): the pinch ratio is squared,
+      // so one pinch travels twice as far through the zoom range —
+      // at 1:1 it took forever to reach a useful zoom. The anchor is
+      // unchanged (the gesture's start midpoint).
+      let next = zoomAt(v, anchorX, anchorY, Math.pow(dist / two.dist, 2));
       // The twist turns the VIEW — unless a component is targeted
       // (cr set: the focused component, wherever the fingers are),
       // in which case the twist is spent on the component below and
@@ -2606,6 +2691,12 @@ export default function Planner({ email }: { email: string }) {
                             boardRing={ring}
                             sel={isSel || inSelGroup}
                           />
+                        ) : def.composite === "archTrellis" ? (
+                          <ArchTrellisArt
+                            planterFill={fill}
+                            planterRing={ring}
+                            sel={isSel || inSelGroup}
+                          />
                         ) : (
                           <>
                             <rect
@@ -2641,19 +2732,29 @@ export default function Planner({ email }: { email: string }) {
                       transform={`translate(${t.x} ${WORLD_H - t.y}) rotate(${t.rot})`}
                       style={{ cursor: "grab" }}
                     >
-                      <circle
-                        r={r}
-                        fill={fill}
-                        stroke={ring}
-                        strokeWidth={isSel || inSelGroup ? 0.3 : 0.16}
-                      />
+                      {def.composite === "brickRing" ? (
+                        <BrickRingArt
+                          brickFill={fill}
+                          brickRing={ring}
+                          sel={isSel || inSelGroup}
+                        />
+                      ) : (
+                        <>
+                          <circle
+                            r={r}
+                            fill={fill}
+                            stroke={ring}
+                            strokeWidth={isSel || inSelGroup ? 0.3 : 0.16}
+                          />
+                          <g
+                            transform={`translate(${-glyphBox / 2} ${-glyphBox / 2}) scale(${glyphBox / 24})`}
+                            color="#eef6dc"
+                          >
+                            <PlantGlyph icon={def.icon} strokeWidth={1.7} />
+                          </g>
+                        </>
+                      )}
                       {isHl && hlRing}
-                      <g
-                        transform={`translate(${-glyphBox / 2} ${-glyphBox / 2}) scale(${glyphBox / 24})`}
-                        color="#eef6dc"
-                      >
-                        <PlantGlyph icon={def.icon} strokeWidth={1.7} />
-                      </g>
                     </g>
                   );
                 })}

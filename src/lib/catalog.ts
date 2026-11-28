@@ -48,6 +48,8 @@ export const COMPONENT_MAP: Record<string, { type: string }> =
       "2x6 Board",
       "Paver",
       "U Shape",
+      "Arch Trellis",
+      "Brick Ring",
     ].map((type) => [type, { type }]),
   );
 

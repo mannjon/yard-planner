@@ -367,6 +367,79 @@ function buildUShape(): THREE.Group {
   return g;
 }
 
+const FRAME_C = "#1f1e1c"; // black metal arch frame
+const PLANTER_C = "#26241f"; // dark raised planter boxes
+const BRICK_C = "#9a4f38"; // standard brick red-brown
+
+/** The Arch Trellis composed from its real pieces, in local feet:
+    a dark planter box at each foot and a black metal arch frame —
+    two uprights curving over the top in a semicircle — spanning
+    between them. 118.09" overall, 86.6" clear opening, 94.5" tall. */
+function buildArchTrellis(): THREE.Group {
+  const g = new THREE.Group();
+  const ps = 15.75 / 12; // planter size (square in plan)
+  const planterH = 1;
+  const H = 94.5 / 12; // total height
+  const cx = 118.09 / 12 / 2 - ps / 2; // planter centers at ±cx
+  for (const side of [-1, 1]) {
+    g.add(
+      mesh(
+        new THREE.BoxGeometry(ps, planterH, ps),
+        PLANTER_C,
+        side * cx,
+        planterH / 2,
+        0,
+      ),
+    );
+    // Upright from the planter top up to the arch's spring line.
+    const springY = H - cx;
+    g.add(
+      mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, springY - planterH, 8),
+        FRAME_C,
+        side * cx,
+        (planterH + springY) / 2,
+        0,
+      ),
+    );
+  }
+  // Semicircular top: a half torus whose ends land on the uprights
+  // and whose peak reaches the full height.
+  const top = mesh(
+    new THREE.TorusGeometry(cx, 0.05, 8, 32, Math.PI),
+    FRAME_C,
+    0,
+    H - cx,
+    0,
+  );
+  g.add(top);
+  return g;
+}
+
+/** The Brick Ring composed from its real pieces, in local feet:
+    28 standard bricks laid flat in a circle — 6' outside diameter,
+    one brick width (~3-5/8") of wall, 2.25" tall. */
+function buildBrickRing(): THREE.Group {
+  const g = new THREE.Group();
+  const n = 28;
+  const h = 2.25 / 12;
+  const wall = 3.625 / 12;
+  const rMid = 3 - wall / 2;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const brick = mesh(
+      new THREE.BoxGeometry(0.62, h, wall),
+      BRICK_C,
+      rMid * Math.cos(a),
+      h / 2,
+      rMid * Math.sin(a),
+    );
+    brick.rotation.y = Math.PI / 2 - a;
+    g.add(brick);
+  }
+  return g;
+}
+
 function buildPlant(plantType: string): THREE.Group {
   const def = plantByType(plantType);
   const g = new THREE.Group();
@@ -491,6 +564,14 @@ function buildPlant(plantType: string): THREE.Group {
     }
     case "uShape": {
       g.add(buildUShape());
+      break;
+    }
+    case "archTrellis": {
+      g.add(buildArchTrellis());
+      break;
+    }
+    case "brickRing": {
+      g.add(buildBrickRing());
       break;
     }
     default: {
@@ -866,7 +947,9 @@ export function Yard3D({
         const p = pinchRef.current;
         // Pinch zooms (25–600 ft range).
         if (p.dist > 0 && dist > 0) {
-          o.dist = Math.min(600, Math.max(25, o.dist * (p.dist / dist)));
+          // Zoom gain (Jonathan, 2026-11-28): ratio squared, same as
+          // the Top view — 1:1 pinch travel was far too slow.
+          o.dist = Math.min(600, Math.max(25, o.dist * Math.pow(p.dist / dist, 2)));
         }
         // Twist spins the azimuth — the ONLY azimuth write in the
         // 3D view. CONVENTION (same grab-the-world law as the Top
