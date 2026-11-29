@@ -3,11 +3,12 @@
 // view, view in 3D). This component reads the same saved placements and
 // painted terrain the Top view uses and renders them in three.js:
 //
-// - Ground: the lot polygon, textured from a canvas built out of the
-//   terrain tile data — dirt base with each painted 1' tile in its
-//   terrain's color family (Dirt mode), or the registered aerial photo
-//   draped on the ground with the painted tiles overlaid at the same
-//   55% translucency the Top view uses (Photo mode).
+// - Ground: the lot polygon — in Dirt mode wearing the dirt
+//   painting as a real repeating texture at world scale, in Photo
+//   mode the registered aerial photo draped from a canvas. Painted
+//   terrain tiles are real textured geometry laid over the ground
+//   (one merged mesh per terrain type, world-scale UVs), at the
+//   same 55% translucency over the photo the Top view uses.
 // - Every placed component at its real footprint, position, and
 //   rotation: plants as stylized forms by type — leafy canopies are
 //   smooth forms wearing watercolor paintings as textures (the
@@ -39,7 +40,7 @@ import { plantByType } from "./plants";
 import {
   CONCRETE_TEX,
   FOLIAGE_TEX,
-  ROSE_SINGLE_TEX,
+  ROSE_BLOOM_TEX,
   SUNSET_TEX,
   TERRAIN_TEX,
   WOOD_TEX,
@@ -103,13 +104,18 @@ const TERRAIN_BASE: Record<string, string> = {
 };
 
 // --- terrain paintings -------------------------------------------------------
-// Fifth pass (2026-11-28): the ground wears the same watercolor ground
-// paintings as the Top view — TERRAIN_TEX is keyed by the terrain API
-// names, the planner's terrain keys map to those names here. The
-// paintings load async from their data URIs; buildGroundCanvas falls
-// back to the flat TERRAIN_BASE color (plus the old speckle) for any
-// painting that hasn't arrived, and the scene rebuilds the ground
-// canvas each time another painting lands.
+// Seventh pass (2026-11-28): terrain is REAL TEXTURED GEOMETRY, not
+// a baked canvas. The old ground canvas downscaled every 512²
+// painting into a 16 px cell and the GPU stretched it back up —
+// blurry plastic no matter how good the painting. Now the dirt base
+// is the dirt painting repeating over the lot mesh, and each terrain
+// type's tiles are merged planes sampling the painting at world
+// scale (see buildTerrainTiles). Same Shokudex watercolor + ink
+// paintings — only the plumbing changed. TERRAIN_TEX is keyed by
+// the terrain API names; the planner's terrain keys map to those
+// names here. The THREE.Texture objects are handed to materials
+// immediately and pop in when their image lands (the load callback
+// flags a redraw), exactly like the plant paintings.
 
 const TERRAIN_NAME_BY_KEY: Record<string, string> = {
   dirt: "Dirt",
@@ -123,28 +129,35 @@ const TERRAIN_NAME_BY_KEY: Record<string, string> = {
   clover: "Clover",
 };
 
-const terrainImgByKey = new Map<string, HTMLImageElement>();
-let terrainImgsStarted = false;
-const terrainReadyCbs: Array<() => void> = [];
+/** World feet covered by one terrain painting (dirt base + tiles). */
+const TERRAIN_FT = 3;
 
-function ensureTerrainImages(cb?: () => void): void {
-  if (cb) terrainReadyCbs.push(cb);
-  if (terrainImgsStarted) return;
-  terrainImgsStarted = true;
+const terrainTexByKey = new Map<string, THREE.Texture>();
+let terrainTexStarted = false;
+const terrainTexReadyCbs: Array<() => void> = [];
+
+function ensureTerrainTextures(cb?: () => void): void {
+  if (cb) terrainTexReadyCbs.push(cb);
+  if (terrainTexStarted) return;
+  terrainTexStarted = true;
+  const loader = new THREE.TextureLoader();
   for (const [key, name] of Object.entries(TERRAIN_NAME_BY_KEY)) {
     const uri = TERRAIN_TEX[name];
     if (!uri) continue;
-    const img = new Image();
-    img.onload = () => {
-      terrainImgByKey.set(key, img);
-      for (const f of terrainReadyCbs) f();
-    };
-    img.src = uri;
+    const tex = loader.load(uri, () => {
+      for (const f of terrainTexReadyCbs) f();
+    });
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = plantAniso;
+    plantTexRegistry.add(tex);
+    terrainTexByKey.set(key, tex);
   }
 }
 
-function terrainImage(key: string): HTMLImageElement | null {
-  return terrainImgByKey.get(key) ?? null;
+function terrainTexture(key: string): THREE.Texture | null {
+  return terrainTexByKey.get(key) ?? null;
 }
 
 // --- camera helpers ---------------------------------------------------------
@@ -219,102 +232,26 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Draws a square of a ground painting with a seeded quarter-turn
- * rotation and mirror flips derived from `seed` (a tile's or
- * patch's coordinates), so neighboring stamps of the same painting
- * never line up identically — the sixth pass's anti-quilt measure.
- * The seed is a pure function of position, so the same tile draws
- * the same way on every rebuild.
- */
-function drawSeededTile(
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  x: number,
-  y: number,
-  size: number,
-  seed: number,
-): void {
-  const rand = mulberry32(seed);
-  const rot = Math.floor(rand() * 4);
-  const fx = rand() < 0.5 ? -1 : 1;
-  const fy = rand() < 0.5 ? -1 : 1;
-  ctx.save();
-  ctx.translate(x + size / 2, y + size / 2);
-  ctx.rotate((rot * Math.PI) / 2);
-  ctx.scale(fx, fy);
-  ctx.drawImage(img, -size / 2, -size / 2, size, size);
-  ctx.restore();
-}
-
-/**
- * Builds the ground texture on a canvas in plan space (1 unit = 1 foot,
- * canvas x = east, canvas y = south from the lot's north edge).
- * Dirt mode: dirt + painted tiles at full strength.
- * Photo mode: dirt, then the registered aerial, then the painted tiles
- * at 55% — the same layering the Top view draws.
- * Surfaces are the watercolor ground paintings (see the terrain
- * paintings section above): the base lot is the dirt painting in
- * overlapping 4 ft patches and each painted tile's 1 ft cell is
- * filled with its own painting — every stamp rotated/flipped by a
- * seed from its coordinates (sixth pass: no more identical-tile
- * quilt, and the fine-detail v2 dirt/grass paintings tile without
- * visible repeats). Any painting that hasn't loaded yet falls
- * back to its flat color + speckle.
+ * Builds the Photo mode ground canvas in plan space (1 unit = 1
+ * foot, canvas x = east, canvas y = south from the lot's north
+ * edge): ONLY the plain dirt-brown base with the registered aerial
+ * draped over it. Seventh pass: terrain no longer lives here — in
+ * Dirt mode the lot mesh wears the dirt painting as a real texture
+ * and this canvas isn't used at all; painted tiles are geometry
+ * (buildTerrainTiles) in both modes.
  */
 function buildGroundCanvas(
   bg: "dirt" | "photo",
-  terrain: TerrainLike[],
   photo: HTMLImageElement | null,
 ): HTMLCanvasElement {
-  const ppf = 16; // canvas px per foot (6 was mush at close zoom)
+  const ppf = 16; // canvas px per foot
   const canvas = document.createElement("canvas");
   canvas.width = WORLD_W * ppf;
   canvas.height = WORLD_H * ppf;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
-  const rand = mulberry32(20261127);
-
-  // Dirt base: overlapping 4 ft patches of the dirt painting, each
-  // with its own seeded rotation/flip, when it has loaded; the flat
-  // color + speckle until then.
-  const dirtImg = terrainImage("dirt");
-  let dirtPainted = false;
-  if (dirtImg) {
-    const patchFt = 4;
-    const drawFt = patchFt + 0.5; // the extra half foot overlaps the seams away
-    for (let gy = 0; gy * patchFt - 0.25 < WORLD_H; gy++) {
-      for (let gx = 0; gx * patchFt - 0.25 < WORLD_W; gx++) {
-        drawSeededTile(
-          ctx,
-          dirtImg,
-          (gx * patchFt - 0.25) * ppf,
-          (gy * patchFt - 0.25) * ppf,
-          drawFt * ppf,
-          gx * 7919 + gy * 104729 + 101,
-        );
-      }
-    }
-    dirtPainted = true;
-  }
-  if (!dirtPainted) {
-    ctx.fillStyle = TERRAIN_BASE.dirt!;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const dirtTones = ["#5a3d27", "#7d5a38", "#54381f", "#86643f", "#5f4028"];
-    for (let i = 0; i < 5200; i++) {
-      ctx.fillStyle = dirtTones[Math.floor(rand() * dirtTones.length)]!;
-      ctx.beginPath();
-      ctx.arc(
-        rand() * canvas.width,
-        rand() * canvas.height,
-        0.7 + rand() * 2.1,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
-    }
-  }
-
-  // Photo mode: drape the registered aerial over the dirt.
+  ctx.fillStyle = TERRAIN_BASE.dirt!;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (bg === "photo" && photo) {
     ctx.save();
     ctx.translate(PHOTO.tx * ppf, PHOTO.ty * ppf);
@@ -323,63 +260,106 @@ function buildGroundCanvas(
     ctx.drawImage(photo, 0, 0);
     ctx.restore();
   }
-
-  // Painted terrain tiles (only non-dirt tiles are ever stored).
-  ctx.save();
-  if (bg === "photo") ctx.globalAlpha = 0.55;
-  for (const t of terrain) {
-    const cx = t.x * ppf;
-    const cy = (WORLD_H - t.y - 1) * ppf;
-    const img = terrainImage(t.terrain);
-    if (img) {
-      // The tile's 1 ft cell filled with its ground painting,
-      // rotated/flipped by a seed from its own coordinates.
-      drawSeededTile(ctx, img, cx, cy, ppf, t.x * 7919 + t.y * 104729 + 13);
-      continue;
-    }
-    const base = TERRAIN_BASE[t.terrain] ?? TERRAIN_BASE.dirt!;
-    ctx.fillStyle = base;
-    ctx.fillRect(cx, cy, ppf, ppf);
-    // A few darker speckles per tile so painted areas keep texture.
-    const trand = mulberry32(t.x * 7919 + t.y * 104729 + 13);
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
-    for (let i = 0; i < 3; i++) {
-      ctx.fillRect(
-        cx + trand() * (ppf - 1.4),
-        cy + trand() * (ppf - 1.4),
-        1.4,
-        1.4,
-      );
-    }
-  }
-  ctx.restore();
-
-  // Faint 1' grid (5' lines slightly stronger), as on the Top view.
-  ctx.strokeStyle = "rgba(232,220,192,0.10)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let x = 0; x <= WORLD_W; x++) {
-    ctx.moveTo(x * ppf + 0.5, 0);
-    ctx.lineTo(x * ppf + 0.5, canvas.height);
-  }
-  for (let y = 0; y <= WORLD_H; y++) {
-    ctx.moveTo(0, y * ppf + 0.5);
-    ctx.lineTo(canvas.width, y * ppf + 0.5);
-  }
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(232,220,192,0.16)";
-  ctx.beginPath();
-  for (let x = 0; x <= WORLD_W; x += 5) {
-    ctx.moveTo(x * ppf + 0.5, 0);
-    ctx.lineTo(x * ppf + 0.5, canvas.height);
-  }
-  for (let y = 0; y <= WORLD_H; y += 5) {
-    ctx.moveTo(0, y * ppf + 0.5);
-    ctx.lineTo(canvas.width, y * ppf + 0.5);
-  }
-  ctx.stroke();
-
   return canvas;
+}
+
+/**
+ * Seventh pass: painted terrain as REAL TEXTURED GEOMETRY. One
+ * merged mesh per terrain type present — each stored 1 ft tile is
+ * a quad at y = 0.02 (plus polygonOffset) whose UVs sample a
+ * world-scale window of that type's painting: 1 painting spans
+ * TERRAIN_FT (3) feet, and each tile's window is quarter-turned /
+ * mirrored around the tile centre by a seed from its coordinates
+ * (the mulberry32-by-coordinates pick the canvas stamps used), so
+ * neighbours never align. The painting reaches the GPU at its full
+ * 512² — the baked canvas could only ever hand it 16 px per foot,
+ * which is what made the ground look like blurry plastic. Photo
+ * mode keeps the Top view's 55% translucency over the aerial.
+ * Dirt tiles are never stored (painting dirt erases back to the
+ * base ground), and any dirt entry is skipped here regardless.
+ */
+function buildTerrainTiles(
+  terrain: TerrainLike[],
+  bg: "dirt" | "photo",
+): THREE.Group {
+  const group = new THREE.Group();
+  const byType = new Map<string, TerrainLike[]>();
+  for (const t of terrain) {
+    if (t.terrain === "dirt") continue;
+    const arr = byType.get(t.terrain) ?? [];
+    arr.push(t);
+    byType.set(t.terrain, arr);
+  }
+  for (const [key, tiles] of byType) {
+    const tex = terrainTexture(key);
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    let vi = 0;
+    for (const t of tiles) {
+      // Plan cell x ∈ [t.x, t.x+1], north y ∈ [t.y, t.y+1] → world
+      // X = x, Z = −y. Corners run so the winding faces +Y (up).
+      const x0 = t.x;
+      const x1 = t.x + 1;
+      const z0 = -t.y;
+      const z1 = -(t.y + 1);
+      positions.push(
+        x0, 0.02, z0,
+        x1, 0.02, z0,
+        x1, 0.02, z1,
+        x0, 0.02, z1,
+      );
+      // World-scale UV window, rotated/flipped around the tile's
+      // centre UV by the seeded pick.
+      const cu = (t.x + 0.5) / TERRAIN_FT;
+      const cv = (-t.y - 0.5) / TERRAIN_FT;
+      const rand = mulberry32(t.x * 7919 + t.y * 104729 + 13);
+      const rot = Math.floor(rand() * 4);
+      const fx = rand() < 0.5 ? -1 : 1;
+      const fy = rand() < 0.5 ? -1 : 1;
+      const corners: Array<readonly [number, number]> = [
+        [x0 / TERRAIN_FT, z0 / TERRAIN_FT],
+        [x1 / TERRAIN_FT, z0 / TERRAIN_FT],
+        [x1 / TERRAIN_FT, z1 / TERRAIN_FT],
+        [x0 / TERRAIN_FT, z1 / TERRAIN_FT],
+      ];
+      for (const [u0, v0] of corners) {
+        let du = (u0 - cu) * fx;
+        let dv = (v0 - cv) * fy;
+        for (let r = 0; r < rot; r++) {
+          const tmp = du;
+          du = -dv;
+          dv = tmp;
+        }
+        uvs.push(cu + du, cv + dv);
+      }
+      indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
+      vi += 4;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(positions, 3),
+    );
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const material = new THREE.MeshStandardMaterial({
+      map: tex,
+      color: tex ? "#ffffff" : (TERRAIN_BASE[key] ?? TERRAIN_BASE.dirt!),
+      roughness: 1,
+      metalness: 0,
+      transparent: bg === "photo",
+      opacity: bg === "photo" ? 0.55 : 1,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const m = new THREE.Mesh(geo, material);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  return group;
 }
 
 // --- low-poly component builders -------------------------------------------
@@ -808,6 +788,15 @@ function buildWire(w: WireLike): THREE.Group {
 // cropped rose (ROSE_SINGLE_TEX) instead of the packed sheet. And
 // the sky is now the sunset over Jonathan's own yard (SUNSET_TEX),
 // with dusky-plum fog to match.
+//
+// Seventh pass (2026-11-28): root-cause fixes, same style. Terrain
+// left the baked ground canvas for real textured geometry (see
+// buildTerrainTiles); the chunky ground paintings were regenerated
+// with inch-scale features; and blooms wear ROSE_BLOOM_TEX — one
+// white rose from directly above whose shadows are cool
+// gray-lavender (the old crop's warm tan shadows are what turned
+// tinted blooms into beige cinnamon rolls) — oriented so the
+// painted spiral faces out of the canopy (see placeBlooms).
 
 let foliageTex: THREE.Texture | null = null;
 let roseTex: THREE.Texture | null = null;
@@ -829,8 +818,9 @@ function setPlantAnisotropy(n: number): void {
 /**
  * Loads the two paintings once (base64 data URIs). `cb` fires when
  * a texture image arrives, so the render-on-demand loop can draw a
- * frame once the skins are on. Blooms wear ROSE_SINGLE_TEX — one
- * complete painted rose per head — instead of the packed sheet.
+ * frame once the skins are on. Blooms wear ROSE_BLOOM_TEX — one
+ * white rose painted from directly above, cool shadows only — per
+ * head, instead of the packed sheet.
  */
 function ensurePlantTextures(cb?: () => void): void {
   if (foliageTex) {
@@ -847,7 +837,7 @@ function ensurePlantTextures(cb?: () => void): void {
     for (const f of texReadyCbs.splice(0)) f();
   };
   foliageTex = loader.load(FOLIAGE_TEX, done);
-  roseTex = loader.load(ROSE_SINGLE_TEX, done);
+  roseTex = loader.load(ROSE_BLOOM_TEX, done);
   for (const t of [foliageTex, roseTex]) {
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping;
@@ -907,8 +897,10 @@ function roseMat(tint: string): THREE.MeshStandardMaterial {
       map: roseTex,
       color: tint,
       // Sixth pass: a tinted emissive layer under the same painting
-      // lifts the color — cream × tint under ACES read as muddy
-      // beige; the emissive keeps the painted rose vivid.
+      // lifts the color so the painted rose stays vivid under ACES.
+      // Seventh pass: the painting itself is now cool-shadowed
+      // (white petals, gray-lavender folds — no warm tan), so the
+      // tint multiplies true instead of going muddy brown.
       emissiveMap: roseTex,
       emissive: tint,
       emissiveIntensity: 0.35,
@@ -1120,6 +1112,16 @@ function bloomGeo(size: number): THREE.SphereGeometry {
   let geo = bloomGeoCache.get(key);
   if (!geo) {
     geo = new THREE.SphereGeometry(size / 2, 20, 14);
+    // Seventh pass: bake a quarter-turn about Z into the geometry.
+    // On a stock sphere the painting's centre sits on the equator
+    // (local +X) and the UV pinch — where the whole top edge of
+    // the painting converges — sits at the poles; with the old
+    // random rotations that pinch often landed on the visible cap
+    // and read as a swirl-blob. After this turn the painting's
+    // centre faces local +Y and the pinch axis lies along local
+    // X, so placeBlooms can aim the spiral straight out of the
+    // canopy and leave both pinches at the rim, sunk in foliage.
+    geo.rotateZ(Math.PI / 2);
     bloomGeoCache.set(key, geo);
   }
   return geo;
@@ -1127,11 +1129,15 @@ function bloomGeo(size: number): THREE.SphereGeometry {
 
 /**
  * Pins `count` rose heads onto the canopy volumes: each is a
- * smooth squashed sphere wearing a single painted rose
- * (ROSE_SINGLE_TEX), tinted with the variety's bloom color
- * (bloom2 every third head), randomly rotated so the painted
- * roses vary head to head. No separate center cup — the
- * painting has its own centers.
+ * smooth squashed sphere wearing the single top-down painted rose
+ * (ROSE_BLOOM_TEX), tinted with the variety's bloom color (bloom2
+ * every third head). Seventh pass orientation: the head's local
+ * +Y (the painting's centre, baked in bloomGeo) is aimed along
+ * the canopy surface normal — painted spiral facing OUT, UV pinch
+ * at the rim — with a random spin about the normal so heads vary,
+ * the squash running along the normal to flatten the face against
+ * the bush, and a 40%-of-squashed-height sink into the surface.
+ * No separate center cup — the painting has its own centers.
  */
 function placeBlooms(
   g: THREE.Group,
@@ -1145,27 +1151,29 @@ function placeBlooms(
 ) {
   const rand = mulberry32(seed + 101);
   const spots = surfaceSpots(vols, count, seed + 77, clusters);
+  const UP = new THREE.Vector3(0, 1, 0);
   spots.forEach((s, k) => {
     const m = new THREE.Mesh(
       bloomGeo(size),
       roseMat(bloom2 && k % 3 === 2 ? bloom2 : bloom),
     );
-    // Sixth pass: nestle each head ~30% of its squashed height
-    // INTO the canopy, pulled toward the volume's center along
-    // the surface direction, so blooms sit in the foliage
-    // instead of perched on it like potatoes.
-    const sink = size * 0.6 * 0.3;
-    const nx = s.x - s.cx;
-    const ny = s.y - s.cy;
-    const nz = s.z - s.cz;
-    const nl = Math.hypot(nx, ny, nz) || 1;
-    m.position.set(
-      s.x - (nx / nl) * sink,
-      s.y - (ny / nl) * sink,
-      s.z - (nz / nl) * sink,
+    // Surface normal: from the volume's centre out to the spot.
+    const n = new THREE.Vector3(s.x - s.cx, s.y - s.cy, s.z - s.cz);
+    if (n.lengthSq() < 1e-6) n.set(0, 1, 0);
+    n.normalize();
+    // Nestle the head 40% of its squashed height INTO the canopy
+    // along the normal, so blooms sit in the foliage instead of
+    // perched on it like potatoes.
+    const sink = size * 0.6 * 0.4;
+    m.position.set(s.x - n.x * sink, s.y - n.y * sink, s.z - n.z * sink);
+    // Spiral out: local +Y along the normal, then a random spin
+    // about the normal. The scale flattens along local Y — i.e.
+    // along the normal — because three.js composes T·R·S.
+    m.quaternion.setFromUnitVectors(UP, n);
+    m.quaternion.premultiply(
+      new THREE.Quaternion().setFromAxisAngle(n, rand() * Math.PI * 2),
     );
     m.scale.set(1, 0.6, 1);
-    m.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
     m.castShadow = false;
     g.add(m);
   });
@@ -1715,6 +1723,11 @@ export function Yard3D({
     ensurePlantTextures(() => {
       dirtyRef.current = true;
     });
+    // Same for the terrain paintings (real geometry textures now):
+    // a frame when they land so the ground skins pop in.
+    ensureTerrainTextures(() => {
+      dirtyRef.current = true;
+    });
 
     scene.add(new THREE.HemisphereLight("#d8ecff", "#54432a", 0.85));
     const sun = new THREE.DirectionalLight("#fff2d8", 1.7);
@@ -1740,17 +1753,14 @@ export function Yard3D({
     surround.receiveShadow = true;
     scene.add(surround);
 
-    // The live ground canvas/texture and the photo it was built
-    // with, so terrain paintings that arrive after the build can
-    // repaint the ground in place (see ensureTerrainImages below).
-    let groundCanvas: HTMLCanvasElement | null = null;
-    let groundTexLive: THREE.CanvasTexture | null = null;
-    let builtPhoto: HTMLImageElement | null = null;
-
     const buildScene = (photo: HTMLImageElement | null) => {
       if (disposed) return;
-      builtPhoto = photo;
-      // Ground: the lot polygon with the canvas ground texture.
+      // Ground: the lot polygon. Dirt mode wears the dirt painting
+      // as a REAL repeating texture at world scale (ShapeGeometry
+      // UVs are plan feet, so repeat 1/TERRAIN_FT makes one painting
+      // span 3 ft) — seventh pass: no baked canvas under the dirt.
+      // Photo mode keeps a canvas holding only the aerial over the
+      // dirt-brown base. Painted tiles are geometry in both modes.
       const shape = new THREE.Shape();
       LOT.forEach(([x, y], i) => {
         if (i === 0) shape.moveTo(x, y);
@@ -1759,25 +1769,40 @@ export function Yard3D({
       shape.closePath();
       const groundGeo = new THREE.ShapeGeometry(shape);
       groundGeo.rotateX(-Math.PI / 2);
-      groundCanvas = buildGroundCanvas(bg, terrain, photo);
-      const groundTex = new THREE.CanvasTexture(groundCanvas);
-      groundTexLive = groundTex;
-      groundTex.colorSpace = THREE.SRGBColorSpace;
-      groundTex.repeat.set(1 / WORLD_W, 1 / WORLD_H);
-      groundTex.anisotropy = Math.min(
-        8,
-        renderer.capabilities.getMaxAnisotropy(),
-      );
-      const ground = new THREE.Mesh(
-        groundGeo,
-        new THREE.MeshStandardMaterial({
+      let groundMat: THREE.MeshStandardMaterial;
+      if (bg === "photo") {
+        const groundTex = new THREE.CanvasTexture(
+          buildGroundCanvas(bg, photo),
+        );
+        groundTex.colorSpace = THREE.SRGBColorSpace;
+        groundTex.repeat.set(1 / WORLD_W, 1 / WORLD_H);
+        groundTex.anisotropy = Math.min(
+          8,
+          renderer.capabilities.getMaxAnisotropy(),
+        );
+        groundMat = new THREE.MeshStandardMaterial({
           map: groundTex,
           roughness: 1,
           metalness: 0,
-        }),
-      );
+        });
+      } else {
+        const dirtTex = terrainTexture("dirt");
+        if (dirtTex) {
+          dirtTex.repeat.set(1 / TERRAIN_FT, 1 / TERRAIN_FT);
+        }
+        groundMat = new THREE.MeshStandardMaterial({
+          map: dirtTex,
+          color: dirtTex ? "#ffffff" : TERRAIN_BASE.dirt!,
+          roughness: 1,
+          metalness: 0,
+        });
+      }
+      const ground = new THREE.Mesh(groundGeo, groundMat);
       ground.receiveShadow = true;
       scene.add(ground);
+
+      // Painted terrain tiles as real textured geometry.
+      scene.add(buildTerrainTiles(terrain, bg));
 
       // Lot outline as an edge line just above the ground.
       const edgePts = LOT.map(
@@ -1827,20 +1852,6 @@ export function Yard3D({
     } else {
       buildOnce(null);
     }
-
-    // Terrain paintings load async: each arrival repaints the ground
-    // canvas with whatever paintings are ready (buildGroundCanvas
-    // falls back to flat color for the rest) and flags a redraw.
-    ensureTerrainImages(() => {
-      if (disposed || !groundCanvas || !groundTexLive) return;
-      const fresh = buildGroundCanvas(bg, terrain, builtPhoto);
-      const g2 = groundCanvas.getContext("2d");
-      if (!g2) return;
-      g2.clearRect(0, 0, groundCanvas.width, groundCanvas.height);
-      g2.drawImage(fresh, 0, 0);
-      groundTexLive.needsUpdate = true;
-      dirtyRef.current = true;
-    });
 
     // Pixel ratio capped at 1.5: at a phone's full 2-3x ratio the
     // fragment cost of this scene quadruples for no visible gain.
