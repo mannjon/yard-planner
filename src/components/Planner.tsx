@@ -8,7 +8,14 @@ useRef,
 useState,
 type PointerEvent as ReactPointerEvent,
 } from "react";
-import { PLANT_CATEGORIES, PlantGlyph, PlantIcon, plantByType } from "./plants";
+import {
+  PLANT_CATEGORIES,
+  ROSE_GROUPS,
+  PlantGlyph,
+  PlantIcon,
+  plantByType,
+  type PlantDef,
+} from "./plants";
 import { Yard3D } from "./Yard3D";
 
 // The aerial lives in the Next app's public/ folder.
@@ -749,6 +756,12 @@ export default function Planner({ email }: { email: string }) {
   // category header expands it and collapses any other; tapping the
   // expanded header collapses it again.
   const [openCategory, setOpenCategory] = useState<string | null>(null);
+  // Roses sub-accordion (Roses > type > color): the one expanded rose
+  // type and, within it, the one expanded color group. Switching type
+  // resets the color, so a color name from another type can never
+  // appear open.
+  const [openRoseType, setOpenRoseType] = useState<string | null>(null);
+  const [openRoseColor, setOpenRoseColor] = useState<string | null>(null);
   // Drawer pull/swipe in flight: the drawer's translateX in px while a
   // handle pull or a frame/backdrop swipe is tracking the finger, or
   // null when the drawer is settled (open at 0, or closed/unmounted).
@@ -2383,6 +2396,118 @@ export default function Planner({ email }: { email: string }) {
     bottom: "calc(env(safe-area-inset-bottom, 0px) + 56px)",
   } as const;
 
+  // Drawer tile: the one button every category renders — icon only,
+  // no name. pan-y lets the browser own vertical scrolling from the
+  // tile itself; horizontal moves stay with the window watcher and
+  // become a component drag (decided in the first few pixels).
+  const renderDrawerTile = (def: PlantDef) => (
+    <button
+      key={def.type}
+      type="button"
+      aria-label={`Drag to place ${def.type}`}
+      className="flex w-full items-center justify-center px-1 py-2"
+      style={{
+        background: "#595959",
+        border: "1px solid #bfbfbf",
+        borderRadius: 5,
+        boxShadow: "3px 3px 0 0 #262626",
+        touchAction: "pan-y",
+      }}
+      onPointerDown={(e) => onTilePointerDown(e, def.type)}
+    >
+      <PlantIcon
+        icon={def.icon}
+        size={30}
+        color="#f2ecd9"
+        strokeWidth={1.5}
+        bloom={def.bloom}
+        bloom2={def.bloom2}
+      />
+    </button>
+  );
+
+  // Sub-header for the Roses accordion (type rows, then color rows):
+  // a smaller, indented version of the category header — the same
+  // plain tap toggle, chevron rotating open, no pointer handling of
+  // its own beyond the click.
+  const renderSubHeader = (
+    label: string,
+    open: boolean,
+    onToggle: () => void,
+    depth: 1 | 2,
+  ) => (
+    <button
+      type="button"
+      aria-expanded={open}
+      className="flex w-full items-center justify-between py-1 pr-1"
+      style={{ touchAction: "pan-y", paddingLeft: depth === 1 ? 12 : 22 }}
+      onClick={onToggle}
+    >
+      <span
+        className={
+          depth === 1
+            ? "text-[10px] font-medium tracking-wide text-[#c9c2ae]"
+            : "text-[10px] tracking-wide text-[#a49d89]"
+        }
+      >
+        {label}
+      </span>
+      <svg
+        width="7"
+        height="10"
+        viewBox="0 0 10 16"
+        fill="none"
+        stroke="#a8a294"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        style={{
+          transform: open ? "rotate(90deg)" : undefined,
+          transition: "transform 120ms ease-out",
+        }}
+      >
+        <path d="M2 2 L8 8 L2 14" />
+      </svg>
+    </button>
+  );
+
+  // Roses category body: Roses > type > color — type headers open one
+  // at a time, color headers one at a time within the open type, and
+  // the open color shows its name-sorted tiles (ROSE_GROUPS, derived
+  // in plants.tsx from the roses' type/color metadata).
+  const renderRoseGroups = () => (
+    <>
+      {ROSE_GROUPS.map((tg) => {
+        const typeOpen = openRoseType === tg.type;
+        return (
+          <div key={tg.type} className="flex flex-col gap-2">
+            {renderSubHeader(tg.type, typeOpen, () => {
+              setOpenRoseType(typeOpen ? null : tg.type);
+              setOpenRoseColor(null);
+            }, 1)}
+            {typeOpen &&
+              tg.colors.map((cg) => {
+                const colorOpen = openRoseColor === cg.color;
+                return (
+                  <div key={cg.color} className="flex flex-col gap-2">
+                    {renderSubHeader(
+                      cg.color,
+                      colorOpen,
+                      () =>
+                        setOpenRoseColor(colorOpen ? null : cg.color),
+                      2,
+                    )}
+                    {colorOpen && cg.defs.map(renderDrawerTile)}
+                  </div>
+                );
+              })}
+          </div>
+        );
+      })}
+    </>
+  );
+
   return (
     <div
       className="fixed inset-0 overflow-hidden bg-[#0d0d0d] text-[#f0ead8] select-none"
@@ -2777,7 +2902,7 @@ export default function Planner({ email }: { email: string }) {
                               transform={`translate(${-hw} ${-hh}) scale(${def.w / 24} ${def.h / 24})`}
                               color="#f4efdd"
                             >
-                              <PlantGlyph icon={def.icon} strokeWidth={1.4} />
+                              <PlantGlyph icon={def.icon} strokeWidth={1.4} bloom={def.bloom} bloom2={def.bloom2} />
                             </g>
                           </>
                         )}
@@ -2815,7 +2940,7 @@ export default function Planner({ email }: { email: string }) {
                             transform={`translate(${-glyphBox / 2} ${-glyphBox / 2}) scale(${glyphBox / 24})`}
                             color="#eef6dc"
                           >
-                            <PlantGlyph icon={def.icon} strokeWidth={1.7} />
+                            <PlantGlyph icon={def.icon} strokeWidth={1.7} bloom={def.bloom} bloom2={def.bloom2} />
                           </g>
                         </>
                       )}
@@ -3215,27 +3340,9 @@ export default function Planner({ email }: { email: string }) {
                       </svg>
                     </button>
                     {open &&
-                      cat.defs.map((def) => (
-                        <button
-                          key={def.type}
-                          type="button"
-                          aria-label={`Drag to place ${def.type}`}
-                          className="flex w-full items-center justify-center px-1 py-2"
-                          style={{
-                            background: "#595959",
-                            border: "1px solid #bfbfbf",
-                            borderRadius: 5,
-                            boxShadow: "3px 3px 0 0 #262626",
-                            // pan-y: the browser owns vertical scrolling from
-                            // the tile itself; horizontal moves stay with the
-                            // window watcher and become a component drag.
-                            touchAction: "pan-y",
-                          }}
-                          onPointerDown={(e) => onTilePointerDown(e, def.type)}
-                        >
-                          <PlantIcon icon={def.icon} size={30} color="#f2ecd9" strokeWidth={1.5} />
-                        </button>
-                      ))}
+                      (cat.name === "Roses"
+                        ? renderRoseGroups()
+                        : cat.defs.map(renderDrawerTile))}
                   </div>
                 );
               })}
@@ -3320,6 +3427,8 @@ export default function Planner({ email }: { email: string }) {
               icon={plantByType(ghost.type).icon}
               size={26}
               color="#eef6dc"
+              bloom={plantByType(ghost.type).bloom}
+              bloom2={plantByType(ghost.type).bloom2}
             />
           </div>
         </div>

@@ -18,7 +18,13 @@ export type PlantIconName =
   | "fruitTree"
   | "berryBush"
   | "shrub"
-  | "rose"
+  | "roseHybridTea"
+  | "roseFloribunda"
+  | "roseClimber"
+  | "roseShrub"
+  | "roseGroundcover"
+  | "roseTree"
+  | "roseGrandiflora"
   | "squash"
   | "tomato"
   | "cucumber"
@@ -49,8 +55,23 @@ export interface PlantDef {
   icon: PlantIconName;
   /** Rectangular footprint width in feet (east-west), when not round. */
   w?: number;
-  /** Rectangular footprint depth in feet (north-south), when not round. */
+  /** Rectangular footprint depth in feet (north-south) — set only
+      together with `w`. Roses are round (no `w`), so for them `h` is
+      instead the mature height in feet, used by the 3D rose builders. */
   h?: number;
+  /** Rose class from Jonathan's rose plan cards ("Hybrid Tea",
+      "Floribunda", "Climber", "Shrub", "Groundcover", "Tree",
+      "Grandiflora"). Present on rose defs only; drives the per-type
+      icon, the 3D form, and the drawer's Roses sub-grouping. */
+  roseType?: string;
+  /** Rose bloom color family from the plan cards ("White & Cream",
+      "Pink", …). Present on rose defs only. */
+  colorGroup?: string;
+  /** Rose bloom color (hex) — tints the icon's blossoms and the 3D
+      model's blooms. Present on rose defs only. */
+  bloom?: string;
+  /** Second bloom color (hex) for bicolor roses. */
+  bloom2?: string;
   /** Size text shown on the tile / selected panel instead of "N′ spread". */
   sizeLabel?: string;
   /** Plan fill color override (hardscape items). */
@@ -68,7 +89,7 @@ export const PLANTS: PlantDef[] = [
   { type: "Grape Vine", diameter: 6, icon: "grapeVine" },
   { type: "Berry Bush", diameter: 4, icon: "berryBush" },
   { type: "Shrub", diameter: 3, icon: "shrub" },
-  { type: "Rose Bush", diameter: 3, icon: "rose" },
+  { type: "Rose Bush", diameter: 3, icon: "roseShrub", roseType: "Shrub", colorGroup: "Red & Deep Pink", bloom: "#C21847", h: 3.5 },
   { type: "Squash", diameter: 3, icon: "squash" },
   { type: "Tomato", diameter: 2, icon: "tomato" },
   { type: "Cucumber", diameter: 2, icon: "cucumber" },
@@ -125,13 +146,13 @@ export const PLANTS: PlantDef[] = [
   // climbing rose for the front trellis — the plan gives height only
   // (8–12 ft+), so its footprint uses the same 3 ft base as the other
   // 3 ft-wide varieties on the plan.
-  { type: "Classic Woman", diameter: 3.5, icon: "rose" },
-  { type: "French Lace", diameter: 3, icon: "rose" },
-  { type: "Earth Angel", diameter: 3.5, icon: "rose" },
-  { type: "Bolero", diameter: 3.5, icon: "rose" },
-  { type: "Top Cream", diameter: 3.5, icon: "rose" },
-  { type: "White O'Hara", diameter: 3, icon: "rose" },
-  { type: "Eden", diameter: 3, icon: "rose" },
+  { type: "Classic Woman", diameter: 3.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "White & Cream", bloom: "#FFFFFF", h: 4.5 },
+  { type: "French Lace", diameter: 3, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "White & Cream", bloom: "#F3EAD3", h: 4.5 },
+  { type: "Earth Angel", diameter: 3.5, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "White & Cream", bloom: "#F7E3DC", h: 3.5 },
+  { type: "Bolero", diameter: 3.5, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "White & Cream", bloom: "#F5EFE0", h: 3.5 },
+  { type: "Top Cream", diameter: 3.5, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "White & Cream", bloom: "#F6E7CE", h: 3.5 },
+  { type: "White O'Hara", diameter: 3, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "White & Cream", bloom: "#F8F1E6", h: 4.5 },
+  { type: "Eden", diameter: 3, icon: "roseClimber", roseType: "Climber", colorGroup: "Pink", bloom: "#F2B8C6", h: 10 },
   // Elizabeth's Rose Garden roses (added 2026-11-28 at Jonathan's
   // request): Show Bed, container roses, potting bench / hydrant
   // area, Main Garden pages 1-4, and the Breeder Bed. Diameter is
@@ -139,41 +160,41 @@ export const PLANTS: PlantDef[] = [
   // 'To Be Determined (TBD)' open spot is not a rose and is not
   // included. Rose Quartz Duo's card gives no size ('Measure tree
   // + canopy'); its 3.5 ft is a placeholder pending measurement.
-  { type: "Francis Meilland", diameter: 3, icon: "rose" },
-  { type: "Princesse Charlene de Monaco", diameter: 2.5, icon: "rose" },
-  { type: "Sweet Mademoiselle", diameter: 3, icon: "rose" },
-  { type: "Sunbelt Savannah", diameter: 3.25, icon: "rose" },
-  { type: "Pomponella", diameter: 2, icon: "rose" },
-  { type: "Dee-Lish", diameter: 3, icon: "rose" },
-  { type: "Parfuma Bliss", diameter: 2.5, icon: "rose" },
-  { type: "Iceberg Duo", diameter: 3.5, icon: "rose" },
-  { type: "Rose Quartz Duo", diameter: 3.5, icon: "rose" },
-  { type: "Peach Sunblaze", diameter: 2.5, icon: "rose" },
-  { type: "Koko Loko", diameter: 3.5, icon: "rose" },
-  { type: "Connie's Sandstorm", diameter: 3.5, icon: "rose" },
-  { type: "Julia's Rose", diameter: 2.5, icon: "rose" },
-  { type: "Romantica Ball Gown", diameter: 2.5, icon: "rose" },
-  { type: "Mutabilis", diameter: 6, icon: "rose" },
-  { type: "Sweet Drift", diameter: 2.5, icon: "rose" },
-  { type: "Popcorn Drift", diameter: 2, icon: "rose" },
-  { type: "Martha Stewart", diameter: 2.5, icon: "rose" },
-  { type: "Héloïse-Grace", diameter: 2.5, icon: "rose" },
-  { type: "Fashion Forward", diameter: 2.75, icon: "rose" },
-  { type: "Sitting Pretty", diameter: 3.5, icon: "rose" },
-  { type: "Summer Romance", diameter: 3, icon: "rose" },
-  { type: "True Serenity", diameter: 3.5, icon: "rose" },
-  { type: "Poseidon", diameter: 3, icon: "rose" },
-  { type: "Neptune", diameter: 3.5, icon: "rose" },
-  { type: "Sterling Silver", diameter: 2.5, icon: "rose" },
-  { type: "Rainy Blue", diameter: 4.5, icon: "rose" },
-  { type: "Michelangelo", diameter: 3.5, icon: "rose" },
-  { type: "Wilhelmina-Grace", diameter: 2.5, icon: "rose" },
-  { type: "Westerland", diameter: 5, icon: "rose" },
-  { type: "Cherry Parfait", diameter: 2.5, icon: "rose" },
-  { type: "Rock & Roll", diameter: 3.5, icon: "rose" },
-  { type: "Grateful Dead", diameter: 3.5, icon: "rose" },
-  { type: "Carefree Beauty", diameter: 4.5, icon: "rose" },
-  { type: "Friendly Purple", diameter: 2.5, icon: "rose" },
+  { type: "Francis Meilland", diameter: 3, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Pink", bloom: "#F4C6CE", h: 6.25 },
+  { type: "Princesse Charlene de Monaco", diameter: 2.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Apricot & Peach", bloom: "#F6C39A", h: 5.25 },
+  { type: "Sweet Mademoiselle", diameter: 3, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Apricot & Peach", bloom: "#F49E7A", h: 5.5 },
+  { type: "Sunbelt Savannah", diameter: 3.25, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Apricot & Peach", bloom: "#F28C8C", h: 4.5 },
+  { type: "Pomponella", diameter: 2, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "Pink", bloom: "#E35D8F", h: 3.25 },
+  { type: "Dee-Lish", diameter: 3, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Red & Deep Pink", bloom: "#B91C4A", h: 6.25 },
+  { type: "Parfuma Bliss", diameter: 2.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Pink", bloom: "#F2A7BB", h: 3.5 },
+  { type: "Iceberg Duo", diameter: 3.5, icon: "roseShrub", roseType: "Shrub", colorGroup: "Bicolor & Multicolor", bloom: "#FFFFFF", bloom2: "#7A1F2B", h: 4.5 },
+  { type: "Rose Quartz Duo", diameter: 3.5, icon: "roseTree", roseType: "Tree", colorGroup: "Pink", bloom: "#F4A9C0", bloom2: "#D6336C", h: 4.5 },
+  { type: "Peach Sunblaze", diameter: 2.5, icon: "roseTree", roseType: "Tree", colorGroup: "Pink", bloom: "#F27D9B", h: 2.5 },
+  { type: "Koko Loko", diameter: 3.5, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "Mauve & Café", bloom: "#B08D7A", h: 3.5 },
+  { type: "Connie's Sandstorm", diameter: 3.5, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "Mauve & Café", bloom: "#B59A8D", h: 3.5 },
+  { type: "Julia's Rose", diameter: 2.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Mauve & Café", bloom: "#C97B4A", h: 2.5 },
+  { type: "Romantica Ball Gown", diameter: 2.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Pink", bloom: "#EE6AA5", h: 6 },
+  { type: "Mutabilis", diameter: 6, icon: "roseShrub", roseType: "Shrub", colorGroup: "Bicolor & Multicolor", bloom: "#E75480", bloom2: "#F2C230", h: 6 },
+  { type: "Sweet Drift", diameter: 2.5, icon: "roseGroundcover", roseType: "Groundcover", colorGroup: "Pink", bloom: "#F28FB1", h: 1.5 },
+  { type: "Popcorn Drift", diameter: 2, icon: "roseGroundcover", roseType: "Groundcover", colorGroup: "Yellow", bloom: "#F2D060", h: 1.5 },
+  { type: "Martha Stewart", diameter: 2.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Pink", bloom: "#F7B1C8", h: 2.5 },
+  { type: "Héloïse-Grace", diameter: 2.5, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "Pink", bloom: "#EF5B92", h: 3.5 },
+  { type: "Fashion Forward", diameter: 2.75, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "Pink", bloom: "#F06FA8", h: 3.5 },
+  { type: "Sitting Pretty", diameter: 3.5, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "Pink", bloom: "#F6B8D0", h: 3.5 },
+  { type: "Summer Romance", diameter: 3, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "Red & Deep Pink", bloom: "#D6336C", h: 4.25 },
+  { type: "True Serenity", diameter: 3.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Red & Deep Pink", bloom: "#CE1B74", h: 5 },
+  { type: "Poseidon", diameter: 3, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "Lavender & Purple", bloom: "#AE9BD8", h: 3.75 },
+  { type: "Neptune", diameter: 3.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Lavender & Purple", bloom: "#B79FD1", h: 4.5 },
+  { type: "Sterling Silver", diameter: 2.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Lavender & Purple", bloom: "#CFC3E0", h: 3.5 },
+  { type: "Rainy Blue", diameter: 4.5, icon: "roseClimber", roseType: "Climber", colorGroup: "Lavender & Purple", bloom: "#C0AEDD", h: 7 },
+  { type: "Michelangelo", diameter: 3.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Yellow", bloom: "#F2C230", h: 5 },
+  { type: "Wilhelmina-Grace", diameter: 2.5, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "White & Cream", bloom: "#F7ECD8", h: 3.5 },
+  { type: "Westerland", diameter: 5, icon: "roseClimber", roseType: "Climber", colorGroup: "Apricot & Peach", bloom: "#F08A3C", h: 10 },
+  { type: "Cherry Parfait", diameter: 2.5, icon: "roseFloribunda", roseType: "Floribunda", colorGroup: "Bicolor & Multicolor", bloom: "#E5385F", bloom2: "#F3EAD3", h: 3.5 },
+  { type: "Rock & Roll", diameter: 3.5, icon: "roseGrandiflora", roseType: "Grandiflora", colorGroup: "Bicolor & Multicolor", bloom: "#A61C3C", bloom2: "#F3EAD3", h: 4.5 },
+  { type: "Grateful Dead", diameter: 3.5, icon: "roseHybridTea", roseType: "Hybrid Tea", colorGroup: "Red & Deep Pink", bloom: "#8B1E2D", h: 5 },
+  { type: "Carefree Beauty", diameter: 4.5, icon: "roseShrub", roseType: "Shrub", colorGroup: "Pink", bloom: "#F15B9A", h: 4.5 },
+  { type: "Friendly Purple", diameter: 2.5, icon: "roseShrub", roseType: "Shrub", colorGroup: "Lavender & Purple", bloom: "#A85FA5", h: 2.5 },
   // Hardscape components (added 2026-11-27 at Jonathan's request).
   // 2x6x4 pressure treated board standing ON EDGE: it slots into the
   // notched paver blocks to form a raised-bed / edging wall, so its ground
@@ -395,9 +416,70 @@ export const PLANT_CATEGORIES: PlantCategory[] = CATEGORY_TYPES.map(
   }),
 );
 
+// Roses sub-grouping for the drawer (Jonathan, 2026-11-28): inside the
+// Roses category the 43 roses are nested Roses > type > color, types
+// alphabetical, colors in the plan cards' family order below, and the
+// roses inside each color sorted by name. Derived from the defs'
+// roseType / colorGroup metadata, so a rose added to PLANTS with that
+// metadata lands in the grouping automatically.
+export const ROSE_TYPE_ORDER = [
+  "Climber",
+  "Floribunda",
+  "Grandiflora",
+  "Groundcover",
+  "Hybrid Tea",
+  "Shrub",
+  "Tree",
+];
+
+export const ROSE_COLOR_ORDER = [
+  "White & Cream",
+  "Pink",
+  "Red & Deep Pink",
+  "Apricot & Peach",
+  "Yellow",
+  "Lavender & Purple",
+  "Mauve & Café",
+  "Bicolor & Multicolor",
+];
+
+export interface RoseColorGroup {
+  color: string;
+  defs: PlantDef[];
+}
+
+export interface RoseTypeGroup {
+  type: string;
+  colors: RoseColorGroup[];
+}
+
+export const ROSE_GROUPS: RoseTypeGroup[] = (() => {
+  const roses = PLANTS.filter((p) => p.roseType != null);
+  const byName = (a: PlantDef, b: PlantDef) => a.type.localeCompare(b.type);
+  return ROSE_TYPE_ORDER.map((type) => {
+    const ofType = roses.filter((p) => p.roseType === type);
+    const colors = ROSE_COLOR_ORDER.map((color) => ({
+      color,
+      defs: ofType.filter((p) => p.colorGroup === color).sort(byName),
+    })).filter((c) => c.defs.length > 0);
+    return { type, colors };
+  }).filter((t) => t.colors.length > 0);
+})();
+
+export type RoseIconName =
+  | "roseHybridTea"
+  | "roseFloribunda"
+  | "roseClimber"
+  | "roseShrub"
+  | "roseGroundcover"
+  | "roseTree"
+  | "roseGrandiflora";
+
 // Minimal stroke glyphs in a 24x24 box. `currentColor` is the stroke color;
-// a few dots use a filled currentColor circle for fruit/berries.
-const GLYPHS: Record<PlantIconName, ReactNode> = {
+// a few dots use a filled currentColor circle for fruit/berries. The rose
+// icons are NOT here — they are drawn by ROSE_GLYPHS below, parameterized
+// by each rose's own bloom colors.
+const GLYPHS: Record<Exclude<PlantIconName, RoseIconName>, ReactNode> = {
   shadeTree: (
     <>
       <path d="M12 21 V12" />
@@ -434,14 +516,6 @@ const GLYPHS: Record<PlantIconName, ReactNode> = {
       <path d="M5 20 C4 13 7 9.5 12 9.5 C17 9.5 20 13 19 20 Z" />
       <path d="M9 16 C9.5 13.5 11 12.5 12.5 12.5" />
       <path d="M3 21 H21" />
-    </>
-  ),
-  rose: (
-    <>
-      <path d="M12 21 V12" />
-      <path d="M12 16.5 C9.5 16.5 8.2 15 8 13.5 C9.8 13.4 11.5 14.4 12 16.5 Z" />
-      <circle cx="12" cy="8" r="3.4" />
-      <circle cx="12" cy="8" r="1.3" />
     </>
   ),
   squash: (
@@ -673,14 +747,345 @@ const GLYPHS: Record<PlantIconName, ReactNode> = {
   ),
 };
 
+// --- rose glyphs -----------------------------------------------------------
+// A rose drawn as a real plant — leafy foliage, visible canes, and
+// spiral-petal rose heads filled with the variety's OWN bloom color
+// from the plan cards. One composition per rose class. Each head is
+// outlined in a darker shade of its bloom, so white and cream roses
+// still read against the gray drawer tile; bicolor roses mix their
+// second color into every third head.
+
+function shade(hex: string, f: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) =>
+    Math.max(0, Math.min(255, Math.round(v * f)))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${ch(n >> 16)}${ch((n >> 8) & 0xff)}${ch(n & 0xff)}`;
+}
+
+const LEAF_FILL = "#55833c";
+const LEAF_LIGHT = "#6da34c";
+const LEAF_DEEP = "#40662c";
+const LEAF_LINE = "#33541f";
+const CANE = "#5d6b35";
+const WOOD_C = "#6b4a2f";
+const FRAME_C = "#7a6248";
+
+/** One spiral-petal rose head: filled bloom disc, petal ring, dark heart. */
+function roseHead(
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+  key: string,
+): ReactNode {
+  const dark = shade(color, 0.68);
+  return (
+    <g key={key}>
+      <circle
+        cx={cx}
+        cy={cy}
+        r={r}
+        fill={color}
+        stroke={dark}
+        strokeWidth={0.8}
+      />
+      <circle
+        cx={cx - r * 0.1}
+        cy={cy - r * 0.08}
+        r={r * 0.55}
+        fill="none"
+        stroke={dark}
+        strokeWidth={0.6}
+      />
+      <circle cx={cx} cy={cy} r={r * 0.2} fill={dark} stroke="none" />
+    </g>
+  );
+}
+
+/** One pointed leaf drawn along +x from (cx, cy), rotated into place. */
+function leaf(
+  cx: number,
+  cy: number,
+  len: number,
+  angle: number,
+  key: string,
+  light = false,
+): ReactNode {
+  const w = len * 0.44;
+  return (
+    <path
+      key={key}
+      d={`M 0 0 Q ${len * 0.35} ${-w} ${len} 0 Q ${len * 0.35} ${w} 0 0 Z`}
+      transform={`translate(${cx} ${cy}) rotate(${angle})`}
+      fill={light ? LEAF_LIGHT : LEAF_FILL}
+      stroke={LEAF_LINE}
+      strokeWidth={0.45}
+    />
+  );
+}
+
+/** Rose heads at [x, y, r] spots; every third head takes bloom2. */
+function heads(
+  spots: ReadonlyArray<readonly [number, number, number]>,
+  bloom: string,
+  bloom2: string | undefined,
+  prefix: string,
+): ReactNode[] {
+  return spots.map(([x, y, r], i) =>
+    roseHead(x, y, r, bloom2 && i % 3 === 2 ? bloom2 : bloom, `${prefix}${i}`),
+  );
+}
+
+const GROUND = (
+  <path d="M3.5 21.3 H20.5" stroke={LEAF_LINE} strokeWidth={0.9} />
+);
+
+type RoseGlyphFn = (
+  bloom: string,
+  bloom2: string | undefined,
+) => ReactNode;
+
+const ROSE_GLYPHS: Record<RoseIconName, RoseGlyphFn> = {
+  // Hybrid Tea: upright canes, a few LARGE single blossoms on long stems.
+  roseHybridTea: (bloom, bloom2) => (
+    <>
+      {GROUND}
+      <path d="M12 21 C10.8 17.5 8.6 13.8 6.8 10.6" stroke={CANE} strokeWidth={1.05} fill="none" />
+      <path d="M12 21 C12 17 12 12.5 12 8.6" stroke={CANE} strokeWidth={1.05} fill="none" />
+      <path d="M12 21 C13.2 17.5 15.4 13.8 17.2 10.6" stroke={CANE} strokeWidth={1.05} fill="none" />
+      {leaf(10.2, 16.8, 3.6, 155, "a")}
+      {leaf(13.8, 16.8, 3.6, 25, "b", true)}
+      {leaf(11, 13.4, 3.2, 168, "c", true)}
+      {leaf(13, 13.4, 3.2, 12, "d")}
+      {heads(
+        [
+          [6.8, 7.8, 2.6],
+          [12, 5.6, 2.8],
+          [17.2, 7.8, 2.6],
+        ],
+        bloom,
+        bloom2,
+        "h",
+      )}
+    </>
+  ),
+  // Floribunda: a rounded bush carrying CLUSTERS of smaller blossoms.
+  roseFloribunda: (bloom, bloom2) => (
+    <>
+      {GROUND}
+      <path
+        d="M5 20.8 C4.4 13.8 7.6 9.8 12 9.8 C16.4 9.8 19.6 13.8 19 20.8 Z"
+        fill={LEAF_DEEP}
+        stroke={LEAF_LINE}
+        strokeWidth={0.6}
+      />
+      {leaf(6.2, 16.5, 3.6, -140, "a")}
+      {leaf(17.8, 16.5, 3.6, -40, "b", true)}
+      {leaf(8, 12.8, 3.4, -105, "c", true)}
+      {leaf(16, 12.8, 3.4, -75, "d")}
+      {leaf(12, 11.2, 3.2, -90, "e")}
+      {heads(
+        [
+          [7.3, 12.6, 1.15],
+          [9.3, 11.4, 1.15],
+          [8.2, 14.2, 1.15],
+          [12.2, 10.8, 1.15],
+          [14, 12, 1.15],
+          [11.2, 13.2, 1.15],
+          [16.8, 12.8, 1.15],
+          [15.2, 14.4, 1.15],
+          [17.8, 14.6, 1.15],
+        ],
+        bloom,
+        bloom2,
+        "h",
+      )}
+    </>
+  ),
+  // Grandiflora: tall upright canes with clustered large blossoms.
+  roseGrandiflora: (bloom, bloom2) => (
+    <>
+      {GROUND}
+      <path d="M12 21 C11 16 9.5 11 8.6 8.6" stroke={CANE} strokeWidth={1.05} fill="none" />
+      <path d="M12 21 C12 15.5 12 9.5 12 7" stroke={CANE} strokeWidth={1.05} fill="none" />
+      <path d="M12 21 C13 16 14.5 11 15.4 8.6" stroke={CANE} strokeWidth={1.05} fill="none" />
+      {leaf(10.3, 15.5, 3.4, 155, "a")}
+      {leaf(13.7, 15.5, 3.4, 25, "b", true)}
+      {leaf(11, 12.4, 3, 168, "c", true)}
+      {leaf(13, 12.4, 3, 12, "d")}
+      {heads(
+        [
+          [8.6, 6.2, 2.1],
+          [6.4, 7.8, 1.3],
+          [12, 4.4, 2.3],
+          [14.4, 5.8, 1.35],
+          [15.4, 6.2, 2.1],
+          [17.6, 7.8, 1.3],
+        ],
+        bloom,
+        bloom2,
+        "h",
+      )}
+    </>
+  ),
+  // Climber: arching canes over a fan/arch support, blossoms along them.
+  roseClimber: (bloom, bloom2) => (
+    <>
+      {GROUND}
+      <path
+        d="M5 21 V11.5 C5 6.6 8.1 4 12 4 C15.9 4 19 6.6 19 11.5 V21"
+        stroke={FRAME_C}
+        strokeWidth={1.15}
+        fill="none"
+      />
+      <path d="M5 14.5 H19" stroke={FRAME_C} strokeWidth={0.8} />
+      <path
+        d="M6.3 21 C6.3 12.5 8.6 6.4 12 6.1 C15.4 6.4 17.7 12.5 17.7 21"
+        stroke={CANE}
+        strokeWidth={0.95}
+        fill="none"
+      />
+      {leaf(6.6, 12.5, 3, -120, "a")}
+      {leaf(9, 7.4, 3, -55, "b", true)}
+      {leaf(15, 7.4, 3, -125, "c")}
+      {leaf(17.4, 12.5, 3, -60, "d", true)}
+      {heads(
+        [
+          [6.2, 16, 1.45],
+          [7.6, 9.8, 1.45],
+          [12, 6.2, 1.55],
+          [16.4, 9.8, 1.45],
+          [17.8, 16, 1.45],
+        ],
+        bloom,
+        bloom2,
+        "h",
+      )}
+    </>
+  ),
+  // Shrub: a big mounding bush with many blossoms.
+  roseShrub: (bloom, bloom2) => (
+    <>
+      {GROUND}
+      <path
+        d="M3.5 20.8 C3 12.5 6.8 7.8 12 7.8 C17.2 7.8 21 12.5 20.5 20.8 Z"
+        fill={LEAF_DEEP}
+        stroke={LEAF_LINE}
+        strokeWidth={0.6}
+      />
+      {leaf(5.8, 14.5, 3.8, -140, "a")}
+      {leaf(18.2, 14.5, 3.8, -40, "b", true)}
+      {leaf(8.4, 11, 3.4, -105, "c", true)}
+      {leaf(15.6, 11, 3.4, -75, "d")}
+      {leaf(12, 9.8, 3.2, -90, "e")}
+      {heads(
+        [
+          [6.8, 12.6, 1.35],
+          [10.2, 10.4, 1.35],
+          [13.8, 10.8, 1.35],
+          [17.2, 13, 1.35],
+          [8.6, 16, 1.35],
+          [12.2, 14.4, 1.35],
+          [15.8, 16.4, 1.35],
+          [10.8, 18, 1.35],
+        ],
+        bloom,
+        bloom2,
+        "h",
+      )}
+    </>
+  ),
+  // Groundcover: a low, wide mat with many small blossoms on top.
+  roseGroundcover: (bloom, bloom2) => (
+    <>
+      {GROUND}
+      <path
+        d="M2.5 20.8 C2.5 16.8 6 14.8 12 14.8 C18 14.8 21.5 16.8 21.5 20.8 Z"
+        fill={LEAF_DEEP}
+        stroke={LEAF_LINE}
+        strokeWidth={0.6}
+      />
+      {leaf(5, 17.6, 2.6, -120, "a")}
+      {leaf(9.5, 16.3, 2.6, -95, "b", true)}
+      {leaf(14.5, 16.3, 2.6, -85, "c")}
+      {leaf(19, 17.6, 2.6, -60, "d", true)}
+      {heads(
+        [
+          [5.2, 18.8, 0.95],
+          [8.2, 17.6, 0.95],
+          [11, 18.6, 0.95],
+          [14, 17.6, 0.95],
+          [17, 18.6, 0.95],
+          [19.6, 19.2, 0.95],
+          [7, 20, 0.95],
+          [15.8, 20, 0.95],
+        ],
+        bloom,
+        bloom2,
+        "h",
+      )}
+    </>
+  ),
+  // Tree: a trunk topped with a round canopy ball of foliage + blossoms.
+  roseTree: (bloom, bloom2) => (
+    <>
+      {GROUND}
+      <path d="M12 12.8 L9.6 9.6" stroke={WOOD_C} strokeWidth={0.9} />
+      <path d="M12 12.8 L14.4 9.6" stroke={WOOD_C} strokeWidth={0.9} />
+      <path
+        d="M11.1 21 L11.55 11.8 H12.45 L12.9 21 Z"
+        fill={WOOD_C}
+        stroke={shade(WOOD_C, 0.7)}
+        strokeWidth={0.5}
+      />
+      <circle
+        cx={12}
+        cy={7.4}
+        r={4.7}
+        fill={LEAF_DEEP}
+        stroke={LEAF_LINE}
+        strokeWidth={0.6}
+      />
+      {leaf(8.6, 5.4, 3, -130, "a")}
+      {leaf(15.4, 5.4, 3, -50, "b", true)}
+      {leaf(12, 3.8, 2.8, -90, "c")}
+      {leaf(8.2, 9.2, 2.8, -160, "d", true)}
+      {leaf(15.8, 9.2, 2.8, -20, "e")}
+      {heads(
+        [
+          [9.2, 6.2, 1.3],
+          [12, 5, 1.3],
+          [14.8, 6.2, 1.3],
+          [10.4, 9.6, 1.3],
+          [13.8, 9.6, 1.3],
+          [12, 7.8, 1.2],
+        ],
+        bloom,
+        bloom2,
+        "h",
+      )}
+    </>
+  ),
+};
+
 /** The glyph paths alone, for embedding inside the plan's SVG at plan scale. */
 export function PlantGlyph({
   icon,
   strokeWidth = 1.6,
+  bloom,
+  bloom2,
 }: {
   icon: PlantIconName;
   strokeWidth?: number;
+  /** Rose bloom colors — only the rose glyphs use them. */
+  bloom?: string;
+  bloom2?: string;
 }) {
+  const roseFn = (ROSE_GLYPHS as Partial<Record<string, RoseGlyphFn>>)[
+    icon
+  ];
   return (
     <g
       fill="none"
@@ -689,7 +1094,9 @@ export function PlantGlyph({
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {GLYPHS[icon]}
+      {roseFn
+        ? roseFn(bloom ?? "#C21847", bloom2)
+        : GLYPHS[icon as Exclude<PlantIconName, RoseIconName>]}
     </g>
   );
 }
@@ -700,11 +1107,16 @@ export function PlantIcon({
   size = 24,
   color = "#e8dcc0",
   strokeWidth = 1.6,
+  bloom,
+  bloom2,
 }: {
   icon: PlantIconName;
   size?: number;
   color?: string;
   strokeWidth?: number;
+  /** Rose bloom colors — only the rose glyphs use them. */
+  bloom?: string;
+  bloom2?: string;
 }) {
   return (
     <svg
@@ -714,7 +1126,12 @@ export function PlantIcon({
       style={{ color }}
       aria-hidden="true"
     >
-      <PlantGlyph icon={icon} strokeWidth={strokeWidth} />
+      <PlantGlyph
+        icon={icon}
+        strokeWidth={strokeWidth}
+        bloom={bloom}
+        bloom2={bloom2}
+      />
     </svg>
   );
 }
