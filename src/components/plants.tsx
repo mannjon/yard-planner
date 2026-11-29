@@ -95,6 +95,14 @@ export interface PlantDef {
       the opposite edge anchored). The placement row's own w / d carry
       its current size; the def's w / h are only the starter tile. */
   bed?: boolean;
+  /**
+   * 3D model key for the Yard3D view: the GLB file (without
+   * extension) under public/models/. Assigned from the kind
+   * mapping below the PLANTS table, not per-def. Absent = no
+   * acceptable model exists for the kind (Corn) and the placement
+   * renders nothing in 3D.
+   */
+  model?: string;
 }
 
 export const PLANTS: PlantDef[] = [
@@ -313,6 +321,52 @@ export const PLANTS: PlantDef[] = [
     ring: "#e8cf9f",
   },
 ];
+
+// 3D model assignment (tenth pass, 2026-11-29): every plant kind
+// renders in the 3D view from a real GLB model — see Yard3D.tsx.
+// Sources: Poly Haven photogrammetry models (CC0), Mint library
+// models (CC0), OpenGameArt models (CC0), each repacked to a single
+// compressed GLB in public/models/. Varieties that are genuinely
+// indistinguishable as plants share their kind's model (all Apples
+// the apple tree, all Pears the same tree, every rose the rose
+// bush). Kinds with no acceptable model anywhere in the CC0/CC-BY
+// sources (Corn) get no key and render nothing in 3D.
+const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
+  shadeTree: "island_tree_01",
+  fruitTree: "mint-apple-fruit-tree",
+  grapeVine: "oga-grape-vine",
+  berryBush: "shrub_02",
+  shrub: "shrub_02",
+  roseHybridTea: "periwinkle_plant",
+  roseFloribunda: "periwinkle_plant",
+  roseGrandiflora: "periwinkle_plant",
+  roseShrub: "periwinkle_plant",
+  roseGroundcover: "shrub_sorrel_01",
+  roseClimber: "periwinkle_plant",
+  roseTree: "quiver_tree_02",
+  squash: "anthurium_botany_01",
+  cucumber: "anthurium_botany_01",
+  tomato: "shrub_03",
+  pepper: "celandine_01",
+  sunflower: "mint-yellow-sunflower",
+  flower: "flower_gazania",
+  herb: "nettle_plant",
+  bloomShrub: "periwinkle_plant",
+  grass: "grass_medium_01",
+  evergreen: "mint-blue-spruce-tree",
+  palm: "oga-palm",
+  cactus: "mint-potted-barrel-cactus",
+  aloe: "mint-aloe-vera-plant",
+  fern: "fern_02",
+};
+const MODEL_BY_TYPE: Record<string, string> = {
+  "Pink Muhly Grass": "grass_medium_02",
+  "Podocarpus — Roman Candle": "mint-italian-cypress-tree",
+  "Tree Form Gardenia": "quiver_tree_02",
+};
+for (const def of PLANTS) {
+  def.model = MODEL_BY_TYPE[def.type] ?? MODEL_BY_ICON[def.icon];
+}
 
 export function plantByType(type: string): PlantDef {
   return PLANTS.find((p) => p.type === type) ?? PLANTS[3]!;
