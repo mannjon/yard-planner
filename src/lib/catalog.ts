@@ -98,6 +98,7 @@ export const COMPONENT_MAP: Record<string, { type: string }> =
       "Croton",
       "Potted Cacti",
       "Aloe",
+      "Poinsettia",
       "Fern",
       "Classic Woman",
       "French Lace",
@@ -148,6 +149,12 @@ export const COMPONENT_MAP: Record<string, { type: string }> =
       "Brick Ring",
       "Light Pole",
       "Raised Bed",
+      "Bed Box",
+      "Bed Cap",
+      "Bed Corner",
+      "Bed Side",
+      "Bed Middle",
+      "Brick",
     ].map((type) => [type, { type }]),
   );
 

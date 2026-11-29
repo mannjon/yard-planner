@@ -1,12 +1,14 @@
 "use client";
 
 import {
+Fragment,
 useCallback,
 useEffect,
 useMemo,
 useRef,
 useState,
 type PointerEvent as ReactPointerEvent,
+type ReactNode,
 } from "react";
 import {
   PLANT_CATEGORIES,
@@ -17,6 +19,12 @@ import {
   brickRingCount,
   snapBrickRingDiameter,
   BRICK_RING_WALL,
+  BED_PIECE_EDGES,
+  BED_PIECE_CORNERS,
+  BED_PAVER_SIZE,
+  BED_BOARD_LENGTH,
+  type BedCornerName,
+  type BedPieceKind,
   type PlantDef,
 } from "./plants";
 import { Yard3D } from "./Yard3D";
@@ -318,6 +326,14 @@ function zoomAt(view: View, sx: number, sy: number, factor: number): View {
 
 function snapHalf(n: number): number {
   return Math.round(n * 2) / 2;
+}
+
+/** Snap one axis to the bed pieces' 4 ft lattice: the bed modules
+    are 4×4 ft cells, so centers at 2 + 4k on each axis make any two
+    bed pieces tile exactly edge-to-edge ("snap together"). Bed
+    pieces ONLY — every other component keeps the half-foot snap. */
+function snapLattice(n: number): number {
+  return 2 + 4 * Math.round((n - 2) / 4);
 }
 
 /** Normalize a rotation to [0, 360). */
@@ -1108,6 +1124,77 @@ function RaisedBedArt({
           {...block}
         />
       ))}
+    </>
+  );
+}
+
+/**
+ * A modular bed tile drawn in plan, in local feet centered on the
+ * placement (local +y = south), at rotation 0 — the placement's own
+ * rotation turns the whole piece, like every other component. The
+ * garden-soil painting fills the whole 4×4 cell (under the boards
+ * too, so a composed bed reads as one soil field); the boards sit
+ * centered ON their edge lines, spanning between the paver faces;
+ * the pavers sit centered ON their corners. Which edges / corners
+ * a kind carries comes from plants.tsx (BED_PIECE_EDGES /
+ * BED_PIECE_CORNERS) — the same tables the 3D builder uses.
+ */
+function BedPieceArt({
+  kind,
+  boardFill,
+  boardRing,
+  sel,
+}: {
+  kind: BedPieceKind;
+  boardFill: string;
+  boardRing: string;
+  sel: boolean;
+}) {
+  const paver = plantByType("Paver");
+  const t = 0.125; // board thickness (1.5"), feet
+  const s = BED_PAVER_SIZE; // planter block size (7.75"), feet
+  const len = BED_BOARD_LENGTH; // board span between paver faces
+  const sw = sel ? 0.06 : 0.035;
+  const board = { fill: boardFill, stroke: boardRing, strokeWidth: sw };
+  const block = {
+    fill: paver.fill ?? "rgba(148, 138, 128, 0.65)",
+    stroke: paver.ring ?? "#e6ded2",
+    strokeWidth: sw,
+  };
+  // Board rects per edge, centered on the edge line (local +y south).
+  const boardRect: Record<string, ReactNode> = {
+    n: <rect x={-len / 2} y={-2 - t / 2} width={len} height={t} {...board} />,
+    s: <rect x={-len / 2} y={2 - t / 2} width={len} height={t} {...board} />,
+    w: <rect x={-2 - t / 2} y={-len / 2} width={t} height={len} {...board} />,
+    e: <rect x={2 - t / 2} y={-len / 2} width={t} height={len} {...board} />,
+  };
+  // Paver squares centered on their corner points.
+  const cornerXY: Record<BedCornerName, [number, number]> = {
+    nw: [-2, -2],
+    ne: [2, -2],
+    se: [2, 2],
+    sw: [-2, 2],
+  };
+  return (
+    <>
+      {/* Garden soil over the whole cell. */}
+      <rect x={-2} y={-2} width={4} height={4} fill="url(#soilTex)" />
+      {BED_PIECE_EDGES[kind].map((e) => (
+        <Fragment key={e}>{boardRect[e]}</Fragment>
+      ))}
+      {BED_PIECE_CORNERS[kind].map((c) => {
+        const [cx, cy] = cornerXY[c];
+        return (
+          <rect
+            key={c}
+            x={cx - s / 2}
+            y={cy - s / 2}
+            width={s}
+            height={s}
+            {...block}
+          />
+        );
+      })}
     </>
   );
 }
@@ -1908,8 +1995,12 @@ export default function Planner({ email }: { email: string }) {
     ): boolean => {
       const world = screenToWorld(clientX, clientY);
       if (!world) return false;
-      const x = snapHalf(world[0]);
-      const y = snapHalf(world[1]);
+      // Bed pieces snap their CENTER to the 4 ft lattice so they
+      // tile edge-to-edge; everything else takes the half-foot snap.
+      const snap =
+        plantByType(type).bedPiece != null ? snapLattice : snapHalf;
+      const x = snap(world[0]);
+      const y = snap(world[1]);
       if (!inLot(x, y)) return false;
       addMutation.mutate({ plantType: type, x, y, rot, w, d });
       return true;
@@ -2667,17 +2758,24 @@ export default function Planner({ email }: { email: string }) {
         }
       } else if (d) {
         // Soft snap on release: the grabbed member settles onto the
-        // nearest half foot and the whole unit shifts with it. The
-        // final positions are handed to React state in a single render
-        // and saved to the server exactly once — the only save of the
-        // whole drag. A drag that settles back where it started saves
-        // nothing.
+        // nearest half foot and the whole unit shifts with it. A
+        // grabbed BED PIECE instead settles onto the 4 ft lattice
+        // (its snap-together grid). The final positions are handed
+        // to React state in a single render and saved to the server
+        // exactly once — the only save of the whole drag. A drag
+        // that settles back where it started saves nothing.
         const anchor =
           g.members.find((m) => m.id === g.plantId) ?? g.members[0];
         const curAnchor = anchor ? d.cur[anchor.id] : undefined;
         if (anchor && curAnchor) {
-          const sx = snapHalf(curAnchor.x) - curAnchor.x;
-          const sy = snapHalf(curAnchor.y) - curAnchor.y;
+          const anchorRow = placements.find((pl) => pl.id === anchor.id);
+          const anchorSnap =
+            anchorRow != null &&
+            plantByType(anchorRow.plantType).bedPiece != null
+              ? snapLattice
+              : snapHalf;
+          const sx = anchorSnap(curAnchor.x) - curAnchor.x;
+          const sy = anchorSnap(curAnchor.y) - curAnchor.y;
           const final: Record<number, Transform> = {};
           let changed = false;
           for (const m of g.members) {
@@ -4068,7 +4166,14 @@ export default function Planner({ email }: { email: string }) {
                           fill="transparent"
                         />
                         {isHl && hlRing}
-                        {def.composite === "uShape" ? (
+                        {def.bedPiece ? (
+                          <BedPieceArt
+                            kind={def.bedPiece}
+                            boardFill={fill}
+                            boardRing={ring}
+                            sel={isSel || inSelGroup}
+                          />
+                        ) : def.composite === "uShape" ? (
                           <UShapeArt
                             boardFill={fill}
                             boardRing={ring}

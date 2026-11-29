@@ -44,6 +44,12 @@ import {
   BRICK_RING_WALL,
   BRICK_RING_HEIGHT,
   BRICK_RING_MULCH_TOP,
+  BED_PIECE_EDGES,
+  BED_PIECE_CORNERS,
+  BED_PAVER_SIZE,
+  BED_BOARD_LENGTH,
+  type BedCornerName,
+  type BedPieceKind,
   type PlantDef,
 } from "./plants";
 import {
@@ -733,6 +739,98 @@ function buildRaisedBed(w: number, d: number): THREE.Group {
   return g;
 }
 
+/** A bed module's planter block: a 7.75″ cube of the notched
+    concrete block, the concrete paver painting on top (the same
+    material treatment as paverMesh, at the bed system's own block
+    height — the blocks stand a full 7.75″ in Jonathan's beds). */
+function bedPaverMesh(): THREE.Mesh {
+  const s = BED_PAVER_SIZE;
+  // BoxGeometry material order: +x, -x, +y (top), -y, +z, -z —
+  // only the top face wears the concrete paver painting.
+  const side = mat(PAVER_C);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), [
+    side,
+    side,
+    concreteMat(),
+    side,
+    side,
+    side,
+  ]);
+  m.position.set(0, s / 2, 0);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+/** A modular bed tile composed from its real pieces, in local feet
+    (local +z = south, matching the Top view drawing), at rotation
+    0 — the placement's own rotation turns the whole group. One
+    4×4 ft cell: garden soil filling the whole cell with its top at
+    5″ (just below the board tops, wearing the Soil painting like
+    the Raised Bed's soil), 2x6 boards ON EDGE centered on their
+    edge lines and spanning between the paver faces, and planter
+    blocks centered on their corners. Which edges / corners the
+    kind carries comes from plants.tsx (BED_PIECE_EDGES /
+    BED_PIECE_CORNERS) — the same tables the Top view uses. The
+    Middle is soil alone. Adjacent pieces share edges/corners
+    exactly, so coincident boards/blocks between neighbours are
+    expected — no neighbour-aware merging. */
+function buildBedPiece(kind: BedPieceKind): THREE.Group {
+  const g = new THREE.Group();
+  // Soil: the whole 4×4 cell, top at BED_SOIL_TOP (5").
+  const soil = new THREE.Mesh(
+    new THREE.BoxGeometry(4, BED_SOIL_TOP, 4),
+    bedSoilMats(4, 4),
+  );
+  soil.position.set(0, BED_SOIL_TOP / 2, 0);
+  soil.receiveShadow = true;
+  g.add(soil);
+  // Boards on edge, centered on their edge lines.
+  for (const edge of BED_PIECE_EDGES[kind]) {
+    const b = boardMesh(BED_BOARD_LENGTH);
+    if (edge === "n") b.position.z = -2;
+    else if (edge === "s") b.position.z = 2;
+    else {
+      // East / west: the same board turned to run along Z.
+      b.rotation.y = Math.PI / 2;
+      b.position.x = edge === "e" ? 2 : -2;
+    }
+    g.add(b);
+  }
+  // Planter blocks centered on their corner points.
+  const cornerXZ: Record<BedCornerName, [number, number]> = {
+    nw: [-2, -2],
+    ne: [2, -2],
+    se: [2, 2],
+    sw: [-2, 2],
+  };
+  for (const corner of BED_PIECE_CORNERS[kind]) {
+    const [cx, cz] = cornerXZ[corner];
+    const p = bedPaverMesh();
+    p.position.x = cx;
+    p.position.z = cz;
+    g.add(p);
+  }
+  return g;
+}
+
+/** A single standard brick — the same brick the Brick Ring is built
+    from, at the Brick def's footprint (0.635 × 0.302 ft, 0.1875 ft
+    tall), in the ring's brick material. */
+function buildBrick(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(
+    mesh(
+      new THREE.BoxGeometry(0.635, BRICK_RING_HEIGHT, 0.302),
+      BRICK_C,
+      0,
+      BRICK_RING_HEIGHT / 2,
+      0,
+    ),
+  );
+  return g;
+}
+
 /** The U Shape composed from its real pieces, in local feet (open side
     faces local +z = south, matching the Top view drawing). */
 function buildUShape(): THREE.Group {
@@ -1283,6 +1381,19 @@ function buildPlant(
       // The placement's stored size rules; the def's 1×1 starter
       // tile is only the fallback for a never-resized bed.
       g.add(buildRaisedBed(pw ?? def.w ?? 1, pd ?? def.h ?? 1));
+      break;
+    }
+    case "bedBox":
+    case "bedCap":
+    case "bedCorner":
+    case "bedSide":
+    case "bedMiddle": {
+      // A modular bed tile, built from the def's piece kind.
+      g.add(buildBedPiece(def.bedPiece ?? "box"));
+      break;
+    }
+    case "brick": {
+      g.add(buildBrick());
       break;
     }
     default: {

@@ -47,7 +47,13 @@ export type PlantIconName =
   | "archTrellis"
   | "brickRing"
   | "lightPole"
-  | "bed";
+  | "bed"
+  | "bedBox"
+  | "bedCap"
+  | "bedCorner"
+  | "bedSide"
+  | "bedMiddle"
+  | "brick";
 
 export interface PlantDef {
   type: string;
@@ -95,6 +101,17 @@ export interface PlantDef {
       the opposite edge anchored). The placement row's own w / d carry
       its current size; the def's w / h are only the starter tile. */
   bed?: boolean;
+  /** Modular raised-bed tile (added 2026-11-29 at Jonathan's
+      request): one 4×4 ft module of the paver-and-board bed system
+      his real beds are built from — notched concrete planter blocks
+      at the corners/junctions with 2x6 boards ON EDGE slotted
+      between them, garden soil inside just below the board tops.
+      The kind names which edges carry a board and which corners
+      carry a paver (see BED_PIECE_EDGES / BED_PIECE_CORNERS below);
+      pieces SNAP TOGETHER: their centers snap to a 4 ft lattice in
+      the planner (see snapLattice in Planner.tsx) so any two pieces
+      always tile edge-to-edge. */
+  bedPiece?: BedPieceKind;
   /**
    * 3D model key for the Yard3D view: the GLB file (without
    * extension) under public/models/. Assigned from the kind
@@ -157,6 +174,64 @@ export function snapBrickRingDiameter(raw: number): number {
   const n = Math.min(max, Math.max(min, brickRingCount(raw)));
   return brickRingDiameter(n);
 }
+
+// ---------------------------------------------------------------------------
+// Modular bed-piece geometry — shared by the Top view (Planner) and
+// the 3D view (Yard3D) so both build the same pieces. Jonathan's real
+// beds (his photos) are assembled from notched concrete planter
+// blocks (7.75″ × 7.75″) at the corners/junctions with 2x6 boards
+// ON EDGE (5.5″ tall, 1.5″ thick) slotted between them; the module
+// is the 4 ft board length. Each piece is one 4×4 ft cell centered
+// on its placement point, edges at ±2 ft:
+//
+// - A board is centered ON its edge line and spans between the
+//   paver faces: length 4 − 0.646 ≈ 3.354 ft.
+// - A paver is centered ON its corner point: a 0.646 ft square.
+// - Garden soil fills the whole cell, its top at 5″ — just below
+//   the 5.5″ board tops, the same reveal as the Raised Bed.
+//
+// Edge / corner sets are named for rotation 0 (the planner rotates
+// the whole piece with the placement, like every other component):
+// the Cap is open to the SOUTH, the Corner carries the north + east
+// boards, the Side carries the north board. Adjacent pieces share
+// edges/corners exactly, so coincident boards/pavers between
+// neighbours are expected — no neighbour-aware merging.
+// ---------------------------------------------------------------------------
+
+export type BedPieceKind = "box" | "cap" | "corner" | "side" | "middle";
+
+/** Cell size of one bed module, feet (the 4 ft board length). */
+export const BED_CELL = 4;
+/** Planter block size, feet: 7.75″ square. */
+export const BED_PAVER_SIZE = 7.75 / 12;
+/** Board length between paver faces, feet: cell − one paver. */
+export const BED_BOARD_LENGTH = BED_CELL - BED_PAVER_SIZE;
+/** Soil surface height inside a bed piece, feet: 5″ — just below
+    the 5.5″ board tops (the Raised Bed's BED_SOIL_TOP). */
+export const BED_PIECE_SOIL_TOP = 5 / 12;
+
+export type BedEdgeName = "n" | "e" | "s" | "w";
+export type BedCornerName = "nw" | "ne" | "se" | "sw";
+
+/** Which edges carry a board, per piece kind (at rotation 0). */
+export const BED_PIECE_EDGES: Record<BedPieceKind, BedEdgeName[]> = {
+  box: ["n", "e", "s", "w"],
+  cap: ["n", "e", "w"],
+  corner: ["n", "e"],
+  side: ["n"],
+  middle: [],
+};
+
+/** Which corners carry a paver, per piece kind (at rotation 0): the
+    corner piece's pavers are its shared corner plus the two board
+    ends; the side piece's are its one board's two ends. */
+export const BED_PIECE_CORNERS: Record<BedPieceKind, BedCornerName[]> = {
+  box: ["nw", "ne", "se", "sw"],
+  cap: ["nw", "ne", "se", "sw"],
+  corner: ["ne", "nw", "se"],
+  side: ["nw", "ne"],
+  middle: [],
+};
 
 export const PLANTS: PlantDef[] = [
   { type: "Shade Tree", diameter: 15, icon: "shadeTree" },
@@ -378,6 +453,84 @@ export const PLANTS: PlantDef[] = [
     fill: "rgba(146, 102, 54, 0.6)",
     ring: "#e8cf9f",
   },
+  // Modular bed tiles (added 2026-11-29 at Jonathan's request, from
+  // his photos of the real beds): 4×4 ft modules of the paver-and-
+  // board system above — compose a bed of any shape by snapping
+  // pieces edge-to-edge (their centers snap to a 4 ft lattice).
+  // Box = closed tile, Cap = closed on 3 sides (open south at
+  // rotation 0), Corner = an L (north + east boards), Side = one
+  // boarded edge, Middle = bare garden soil to fill a bed's
+  // interior. Geometry: BED_PIECE_EDGES / BED_PIECE_CORNERS above.
+  {
+    type: "Bed Box",
+    diameter: 4,
+    icon: "bedBox",
+    w: 4,
+    h: 4,
+    bedPiece: "box",
+    sizeLabel: "4′ × 4′ bed tile",
+    fill: "rgba(146, 102, 54, 0.6)",
+    ring: "#e8cf9f",
+  },
+  {
+    type: "Bed Cap",
+    diameter: 4,
+    icon: "bedCap",
+    w: 4,
+    h: 4,
+    bedPiece: "cap",
+    sizeLabel: "4′ × 4′ · 3 closed sides",
+    fill: "rgba(146, 102, 54, 0.6)",
+    ring: "#e8cf9f",
+  },
+  {
+    type: "Bed Corner",
+    diameter: 4,
+    icon: "bedCorner",
+    w: 4,
+    h: 4,
+    bedPiece: "corner",
+    sizeLabel: "4′ × 4′ · corner",
+    fill: "rgba(146, 102, 54, 0.6)",
+    ring: "#e8cf9f",
+  },
+  {
+    type: "Bed Side",
+    diameter: 4,
+    icon: "bedSide",
+    w: 4,
+    h: 4,
+    bedPiece: "side",
+    sizeLabel: "4′ × 4′ · one side",
+    fill: "rgba(146, 102, 54, 0.6)",
+    ring: "#e8cf9f",
+  },
+  {
+    type: "Bed Middle",
+    diameter: 4,
+    icon: "bedMiddle",
+    w: 4,
+    h: 4,
+    bedPiece: "middle",
+    sizeLabel: "4′ × 4′ · soil only",
+    fill: "rgba(58, 35, 18, 0.9)",
+    ring: "#b08954",
+  },
+  // A single standard brick (added 2026-11-29 at Jonathan's
+  // request) — the same brick the Brick Ring is built from: 0.635 ft
+  // long × 0.302 ft wide × 0.1875 ft tall. A loose piece for edging
+  // and detail work; it keeps the normal half-foot placement snap
+  // (it is not a bed module).
+  {
+    type: "Brick",
+    diameter: 0.635,
+    icon: "brick",
+    w: 0.635,
+    h: 0.302,
+    sizeLabel: "7.6″ × 3.6″",
+    fill: "rgba(154, 79, 56, 0.92)",
+    ring: "#5f3423",
+  },
 ];
 
 // 3D model assignment (twelfth pass, 2026-11-29): every plant
@@ -592,7 +745,7 @@ const CATEGORY_TYPES: { name: string; types: string[] }[] = [
   },
   {
     name: "Hardscape",
-    types: ["2x6 Board", "Paver", "U Shape", "Arch Trellis", "Brick Ring", "Light Pole", "Raised Bed"],
+    types: ["2x6 Board", "Paver", "U Shape", "Arch Trellis", "Brick Ring", "Light Pole", "Raised Bed", "Bed Box", "Bed Cap", "Bed Corner", "Bed Side", "Bed Middle", "Brick"],
   },
 ];
 
@@ -958,6 +1111,59 @@ const GLYPHS: Record<Exclude<PlantIconName, RoseIconName>, ReactNode> = {
       <rect x="17.2" y="17.2" width="3.6" height="3.6" />
     </>
   ),
+  // Modular bed tiles from above, in the uShape glyph's language:
+  // thick strips where the boards run, square blocks at the paver
+  // corners. Box: boards on all four edges, pavers at all corners.
+  bedBox: (
+    <>
+      <path d="M4.5 3.5 H19.5 V6 H4.5 Z" />
+      <path d="M4.5 18 H19.5 V20.5 H4.5 Z" />
+      <path d="M4.5 3.5 H7 V20.5 H4.5 Z" />
+      <path d="M17 3.5 H19.5 V20.5 H17 Z" />
+      <rect x="3.4" y="2.6" width="4.8" height="4.8" />
+      <rect x="15.8" y="2.6" width="4.8" height="4.8" />
+      <rect x="3.4" y="16.6" width="4.8" height="4.8" />
+      <rect x="15.8" y="16.6" width="4.8" height="4.8" />
+    </>
+  ),
+  // Cap: boards on three edges (open at the bottom), pavers at all
+  // four corners — the U Shape's arrangement, as a bed module.
+  bedCap: (
+    <>
+      <path d="M4.5 3.5 H19.5 V6 H4.5 Z" />
+      <path d="M4.5 3.5 H7 V20.5 H4.5 Z" />
+      <path d="M17 3.5 H19.5 V20.5 H17 Z" />
+      <rect x="3.4" y="2.6" width="4.8" height="4.8" />
+      <rect x="15.8" y="2.6" width="4.8" height="4.8" />
+      <rect x="3.4" y="16.6" width="4.8" height="4.8" />
+      <rect x="15.8" y="16.6" width="4.8" height="4.8" />
+    </>
+  ),
+  // Corner: an L — boards along the top and right edges, pavers at
+  // the shared corner and at the two board ends.
+  bedCorner: (
+    <>
+      <path d="M4.5 3.5 H19.5 V6 H4.5 Z" />
+      <path d="M17 3.5 H19.5 V20.5 H17 Z" />
+      <rect x="15.8" y="2.6" width="4.8" height="4.8" />
+      <rect x="3.4" y="2.6" width="4.8" height="4.8" />
+      <rect x="15.8" y="16.6" width="4.8" height="4.8" />
+    </>
+  ),
+  // Side: one board along the top edge, a paver at each of its ends.
+  bedSide: (
+    <>
+      <path d="M4.5 3.5 H19.5 V6 H4.5 Z" />
+      <rect x="3.4" y="2.6" width="4.8" height="4.8" />
+      <rect x="15.8" y="2.6" width="4.8" height="4.8" />
+    </>
+  ),
+  // Middle: bare garden soil — a plain filled square.
+  bedMiddle: (
+    <rect x="5" y="5" width="14" height="14" fill="currentColor" stroke="none" />
+  ),
+  // A single brick: one small rectangle at brick proportions.
+  brick: <rect x="4.5" y="8.5" width="15" height="7" />,
 };
 
 // --- rose glyphs -----------------------------------------------------------
