@@ -45,6 +45,11 @@ import {
   TERRAIN_TEX,
   WOOD_TEX,
 } from "../lib/textures";
+import {
+  computeTerrainSplits,
+  type TerrainSplit,
+  type TileCorner,
+} from "../lib/terrainSplits";
 
 // The aerial lives in the Next app's public/ folder.
 const aerialUrl = "/aerial.jpg";
@@ -309,73 +314,168 @@ function buildGroundCanvas(
  * translucency over the aerial.
  * Dirt tiles are never stored (painting dirt erases back to the
  * base ground), and any dirt entry is skipped here regardless.
+ *
+ * Ninth pass (2026-11-29): diagonal boundary smoothing, shared
+ * with the Top view via src/lib/terrainSplits.ts. The odd tile of
+ * a 3–1 block emits two triangles instead of a quad — its own
+ * terrain's triangle into its own type's merged geometry, the
+ * majority terrain's triangle into that type's — with UVs from
+ * world position exactly as the quads compute them (same planar
+ * mapping, same per-type repeat, same seeded rotation per tile,
+ * applied to both triangles). A Dirt half is simply omitted in
+ * Dirt mode (the base dirt ground shows through); in Photo mode
+ * it is emitted with the Dirt painting so it renders at 55% over
+ * the aerial like every other tile. A terrain with no whole tiles
+ * of its own (only Dirt, in Photo mode) still gets its merged
+ * geometry and material created for these triangles.
  */
 function buildTerrainTiles(
   terrain: TerrainLike[],
   bg: "dirt" | "photo",
 ): THREE.Group {
   const group = new THREE.Group();
-  const byType = new Map<string, TerrainLike[]>();
-  for (const t of terrain) {
-    if (t.terrain === "dirt") continue;
-    const arr = byType.get(t.terrain) ?? [];
-    arr.push(t);
-    byType.set(t.terrain, arr);
+
+  const tileMap = new Map<string, string>();
+  for (const t of terrain) tileMap.set(`${t.x},${t.y}`, t.terrain);
+  const splits = computeTerrainSplits(tileMap);
+
+  interface Bucket {
+    positions: number[];
+    uvs: number[];
+    indices: number[];
+    vi: number;
   }
-  for (const [key, tiles] of byType) {
-    const tex = terrainTexture(key);
-    const ft = TERRAIN_FT_BY_KEY[key] ?? TERRAIN_FT_DEFAULT;
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-    let vi = 0;
-    for (const t of tiles) {
-      // Plan cell x ∈ [t.x, t.x+1], north y ∈ [t.y, t.y+1] → world
-      // X = x, Z = −y. Corners run so the winding faces +Y (up).
-      const x0 = t.x;
-      const x1 = t.x + 1;
-      const z0 = -t.y;
-      const z1 = -(t.y + 1);
-      positions.push(
-        x0, 0.02, z0,
-        x1, 0.02, z0,
-        x1, 0.02, z1,
-        x0, 0.02, z1,
-      );
-      // World-scale UV window, rotated/flipped around the tile's
-      // centre UV by the seeded pick.
-      const cu = (t.x + 0.5) / ft;
-      const cv = (-t.y - 0.5) / ft;
-      const rand = mulberry32(t.x * 7919 + t.y * 104729 + 13);
-      const rot = Math.floor(rand() * 4);
-      const fx = rand() < 0.5 ? -1 : 1;
-      const fy = rand() < 0.5 ? -1 : 1;
-      const corners: Array<readonly [number, number]> = [
-        [x0 / ft, z0 / ft],
-        [x1 / ft, z0 / ft],
-        [x1 / ft, z1 / ft],
-        [x0 / ft, z1 / ft],
-      ];
-      for (const [u0, v0] of corners) {
-        let du = (u0 - cu) * fx;
-        let dv = (v0 - cv) * fy;
-        for (let r = 0; r < rot; r++) {
-          const tmp = du;
-          du = -dv;
-          dv = tmp;
-        }
-        uvs.push(cu + du, cv + dv);
-      }
-      indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
-      vi += 4;
+  const buckets = new Map<string, Bucket>();
+  const bucketFor = (key: string): Bucket => {
+    let b = buckets.get(key);
+    if (!b) {
+      b = { positions: [], uvs: [], indices: [], vi: 0 };
+      buckets.set(key, b);
     }
+    return b;
+  };
+
+  // World position of a tile-local corner: plan X = x, Z = −y.
+  const cornerWorld = (
+    corner: TileCorner,
+    x: number,
+    y: number,
+  ): readonly [number, number] => {
+    switch (corner) {
+      case "SW":
+        return [x, -y];
+      case "SE":
+        return [x + 1, -y];
+      case "NE":
+        return [x + 1, -(y + 1)];
+      case "NW":
+        return [x, -(y + 1)];
+    }
+  };
+
+  // The seeded per-tile UV transform the quads have always used:
+  // the world-scale window quarter-turned / mirrored around the
+  // tile's centre UV by the mulberry32-by-coordinates pick.
+  const uvTransform = (x: number, y: number, ft: number) => {
+    const cu = (x + 0.5) / ft;
+    const cv = (-y - 0.5) / ft;
+    const rand = mulberry32(x * 7919 + y * 104729 + 13);
+    const rot = Math.floor(rand() * 4);
+    const fx = rand() < 0.5 ? -1 : 1;
+    const fy = rand() < 0.5 ? -1 : 1;
+    return (wx: number, wz: number): readonly [number, number] => {
+      let du = (wx / ft - cu) * fx;
+      let dv = (wz / ft - cv) * fy;
+      for (let r = 0; r < rot; r++) {
+        const tmp = du;
+        du = -dv;
+        dv = tmp;
+      }
+      return [cu + du, cv + dv];
+    };
+  };
+
+  const emitQuad = (key: string, x: number, y: number): void => {
+    const b = bucketFor(key);
+    const ft = TERRAIN_FT_BY_KEY[key] ?? TERRAIN_FT_DEFAULT;
+    const uvOf = uvTransform(x, y, ft);
+    const corners: readonly TileCorner[] = ["SW", "SE", "NE", "NW"];
+    for (const c of corners) {
+      const [wx, wz] = cornerWorld(c, x, y);
+      b.positions.push(wx, 0.02, wz);
+      const [u, v] = uvOf(wx, wz);
+      b.uvs.push(u, v);
+    }
+    b.indices.push(b.vi, b.vi + 1, b.vi + 2, b.vi, b.vi + 2, b.vi + 3);
+    b.vi += 4;
+  };
+
+  const emitTri = (
+    key: string,
+    x: number,
+    y: number,
+    tri: readonly [TileCorner, TileCorner, TileCorner],
+  ): void => {
+    const b = bucketFor(key);
+    const ft = TERRAIN_FT_BY_KEY[key] ?? TERRAIN_FT_DEFAULT;
+    const uvOf = uvTransform(x, y, ft);
+    // `tri` arrives in cycle order (SW, SE, NE, NW), which winds
+    // the triangle upward (+Y), same as the quads.
+    for (const c of tri) {
+      const [wx, wz] = cornerWorld(c, x, y);
+      b.positions.push(wx, 0.02, wz);
+      const [u, v] = uvOf(wx, wz);
+      b.uvs.push(u, v);
+    }
+    b.indices.push(b.vi, b.vi + 1, b.vi + 2);
+    b.vi += 3;
+  };
+
+  // A split tile emits its own terrain's triangle into its own
+  // bucket and the majority terrain's triangle into that bucket.
+  // A Dirt half is omitted in Dirt mode (base ground shows
+  // through) and emitted in Photo mode (55% over the aerial).
+  const emitSplit = (
+    x: number,
+    y: number,
+    own: string,
+    split: TerrainSplit,
+  ): void => {
+    if (own !== "dirt" || bg === "photo") emitTri(own, x, y, split.own);
+    if (split.other !== "dirt" || bg === "photo") {
+      emitTri(split.other, x, y, split.tri);
+    }
+  };
+
+  const handled = new Set<string>();
+  for (const t of terrain) {
+    const key = `${t.x},${t.y}`;
+    handled.add(key);
+    const split = splits.get(key);
+    if (!split) {
+      if (t.terrain !== "dirt") emitQuad(t.terrain, t.x, t.y);
+      continue;
+    }
+    emitSplit(t.x, t.y, t.terrain, split);
+  }
+  // Odd tiles that are unstored Dirt never appear in `terrain`;
+  // their majority-terrain triangle (and, in Photo mode, their
+  // Dirt triangle) still has to render.
+  for (const [key, split] of splits) {
+    if (handled.has(key)) continue;
+    const [xs = "0", ys = "0"] = key.split(",");
+    emitSplit(Number(xs), Number(ys), "dirt", split);
+  }
+
+  for (const [key, b] of buckets) {
+    const tex = terrainTexture(key);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute(
       "position",
-      new THREE.Float32BufferAttribute(positions, 3),
+      new THREE.Float32BufferAttribute(b.positions, 3),
     );
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(b.uvs, 2));
+    geo.setIndex(b.indices);
     geo.computeVertexNormals();
     const material = new THREE.MeshStandardMaterial({
       map: tex,

@@ -18,6 +18,10 @@ import {
 } from "./plants";
 import { Yard3D } from "./Yard3D";
 import { TERRAIN_TEX } from "../lib/textures";
+import {
+  computeTerrainSplits,
+  type TileCorner,
+} from "../lib/terrainSplits";
 
 // The aerial lives in the Next app's public/ folder.
 const aerialUrl = "/aerial.jpg";
@@ -484,6 +488,34 @@ const TERRAINS = [
   { key: "bermuda", label: "Bermuda", base: "#6f9c3a", pattern: "bermudaTex" },
   { key: "clover", label: "Clover", base: "#2e6b2a", pattern: "cloverTex" },
 ] as const;
+// Diagonal split rendering (see src/lib/terrainSplits.ts): a split
+// tile's halves are triangles in the same SVG plan space the tile
+// rects use (tile (x,y) → x ∈ [x, x+1], svgY ∈ [WORLD_H−y−1,
+// WORLD_H−y]; plan north is up, i.e. smaller svgY).
+function tileCornerPt(corner: TileCorner, x: number, y: number): string {
+  switch (corner) {
+    case "SW":
+      return `${x} ${WORLD_H - y}`;
+    case "SE":
+      return `${x + 1} ${WORLD_H - y}`;
+    case "NE":
+      return `${x + 1} ${WORLD_H - y - 1}`;
+    case "NW":
+      return `${x} ${WORLD_H - y - 1}`;
+  }
+}
+function tileTriPath(
+  tri: readonly [TileCorner, TileCorner, TileCorner],
+  x: number,
+  y: number,
+): string {
+  return (
+    `M${tileCornerPt(tri[0], x, y)}` +
+    `L${tileCornerPt(tri[1], x, y)}` +
+    `L${tileCornerPt(tri[2], x, y)}z`
+  );
+}
+
 type TerrainKey = (typeof TERRAINS)[number]["key"];
 function terrainByKey(key: string): (typeof TERRAINS)[number] {
   for (const t of TERRAINS) if (t.key === key) return t;
@@ -1240,13 +1272,39 @@ export default function Planner({ email }: { email: string }) {
       if (terrain === "dirt") merged.delete(key);
       else merged.set(key, terrain);
     }
+    // Diagonal boundary smoothing (src/lib/terrainSplits.ts): odd
+    // tiles of 3–1 blocks render half/half along a center diagonal
+    // instead of a full square, so diagonal boundaries lose their
+    // staircase. Derived from `merged` alone — already-painted
+    // yards smooth retroactively, pending stroke tiles included.
+    const splits = computeTerrainSplits(merged);
     const byTerrain = new Map<string, string>();
+    const addPath = (terrain: string, d: string) =>
+      byTerrain.set(terrain, (byTerrain.get(terrain) ?? "") + d);
     for (const [key, terrain] of merged) {
       const [xs = "0", ys = "0"] = key.split(",");
       const x = Number(xs);
       const y = Number(ys);
-      const d = `M${x} ${WORLD_H - y - 1}h1v1h-1z`;
-      byTerrain.set(terrain, (byTerrain.get(terrain) ?? "") + d);
+      const split = splits.get(key);
+      if (split) {
+        // Own terrain keeps only its triangle; the other half is
+        // added by the splits loop below.
+        addPath(terrain, tileTriPath(split.own, x, y));
+      } else {
+        addPath(terrain, `M${x} ${WORLD_H - y - 1}h1v1h-1z`);
+      }
+    }
+    for (const [key, split] of splits) {
+      const [xs = "0", ys = "0"] = key.split(",");
+      const x = Number(xs);
+      const y = Number(ys);
+      // The majority terrain's triangle — added for every split,
+      // including odd tiles that are unstored Dirt (their own half
+      // is just the base lot fill showing through) and splits whose
+      // majority is Dirt (a "dirt" path entry renders the dirt
+      // painting over the tile's other half, at Photo mode's 55%
+      // like every other tile).
+      addPath(split.other, tileTriPath(split.tri, x, y));
     }
     return [...byTerrain.entries()];
   }, [stateQuery.data, pendingTiles]);
