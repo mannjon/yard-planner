@@ -51,9 +51,24 @@ interface TerrainRow {
   terrain: string;
 }
 
+/** A string-light wire in the planner's own terms (the API's shape):
+    endpoints in plan feet (x east, y north), each with its hang
+    height. Wires are not placements — they are drawn between two
+    tapped points, never dragged. */
+interface WireRow {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  h1: number;
+  h2: number;
+}
+
 interface YardState {
   placements: PlacementRow[];
   terrain: TerrainRow[];
+  wires: WireRow[];
   background: BgMode;
 }
 
@@ -103,6 +118,15 @@ interface LayoutResponse {
     groupId: string | null;
   }>;
   terrain: Array<{ x: number; y: number; type: string }>;
+  wires: Array<{
+    id: number;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    h1: number;
+    h2: number;
+  }>;
   settings: Record<string, string>;
 }
 
@@ -124,6 +148,7 @@ async function fetchLayout(): Promise<YardState> {
       y: t.y,
       terrain: TERRAIN_FROM_API[t.type] ?? t.type,
     })),
+    wires: data.wires ?? [],
     background: data.settings.bg === "photo" ? "photo" : "dirt",
   };
 }
@@ -332,6 +357,124 @@ function terrainByKey(key: string): (typeof TERRAINS)[number] {
     base: "#6b4a2f",
     pattern: "dirtTex",
   } as const;
+}
+
+// ---------------------------------------------------------------------------
+// String-light wires. A wire hangs between two tapped points; both
+// endpoints resolve to WIRE_H for now — pole tops are 10', the tree
+// attach height is 10', and a free point is 10' (Jonathan, confirmed
+// 2026-11-28) — but the height is stored per endpoint so it can
+// diverge later. The wire's curve is a quadratic with a deliberate
+// little sag (Jonathan: the sag is intentional, for the look); the
+// sag grows gently with span and is capped. In the flat Top view the
+// sag bows the drawn line sideways off the straight chord; in 3D the
+// same sag drops the curve's midpoint in height (Yard3D carries the
+// identical formula).
+// ---------------------------------------------------------------------------
+
+/** The one wire height, in feet — see above. */
+const WIRE_H = 10;
+
+/** Snap radius (feet) for wire endpoints: a wire-mode tap landing
+    this close to a snap target's center takes that placement's
+    exact position as the endpoint. */
+const WIRE_SNAP_RADIUS = 1.5;
+
+/** Snap targets: Light Poles, and every tree — the drawer's
+    "Fruit Trees" and "Trees" categories. Derived from the category
+    definitions so a tree added to either category snaps too. */
+const WIRE_SNAP_TYPES: ReadonlySet<string> = new Set([
+  "Light Pole",
+  ...PLANT_CATEGORIES.filter(
+    (c) => c.name === "Fruit Trees" || c.name === "Trees",
+  ).flatMap((c) => c.defs.map((d) => d.type)),
+]);
+
+type WireEnds = Pick<WireRow, "x1" | "y1" | "x2" | "y2">;
+
+function wireSag(span: number): number {
+  return Math.min(0.35 + 0.04 * span, 1.3);
+}
+
+/** The wire curve's quadratic control point, in world feet: the
+    chord midpoint bowed perpendicular by the sag. */
+function wireControl(w: WireEnds): [number, number] {
+  const mx = (w.x1 + w.x2) / 2;
+  const my = (w.y1 + w.y2) / 2;
+  const dx = w.x2 - w.x1;
+  const dy = w.y2 - w.y1;
+  const span = Math.hypot(dx, dy);
+  if (span < 1e-6) return [mx, my];
+  const sag = wireSag(span);
+  return [mx + (-dy / span) * sag, my + (dx / span) * sag];
+}
+
+/** Point at parameter t (0..1) on the wire's quadratic curve. */
+function wirePointAt(w: WireEnds, t: number): [number, number] {
+  const [cx, cy] = wireControl(w);
+  const a = (1 - t) * (1 - t);
+  const b = 2 * (1 - t) * t;
+  const c = t * t;
+  return [a * w.x1 + b * cx + c * w.x2, a * w.y1 + b * cy + c * w.y2];
+}
+
+/** Bulb anchor points along the curve, spaced ~1.5 ft of arc apart
+    (minimum 3), in world feet. The 3D view spaces its bulbs with
+    the same rule. */
+function wireBulbs(w: WireEnds): Array<[number, number]> {
+  const N = 32;
+  const cum: Array<{ t: number; d: number }> = [{ t: 0, d: 0 }];
+  let prev = wirePointAt(w, 0);
+  let len = 0;
+  for (let i = 1; i <= N; i++) {
+    const p = wirePointAt(w, i / N);
+    len += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+    cum.push({ t: i / N, d: len });
+    prev = p;
+  }
+  const n = Math.max(3, Math.floor(len / 1.5));
+  const pts: Array<[number, number]> = [];
+  for (let i = 1; i <= n; i++) {
+    const target = (len * i) / (n + 1);
+    let j = 1;
+    while (j < cum.length - 1 && cum[j]!.d < target) j++;
+    const d0 = cum[j - 1]!;
+    const d1 = cum[j]!;
+    const f = d1.d > d0.d ? (target - d0.d) / (d1.d - d0.d) : 0;
+    pts.push(wirePointAt(w, d0.t + (d1.t - d0.t) * f));
+  }
+  return pts;
+}
+
+function distToSegment(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const l2 = dx * dx + dy * dy;
+  const t =
+    l2 === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+/** Distance from a world point to the wire's curve (feet). */
+function wireDistance(w: WireEnds, x: number, y: number): number {
+  const N = 24;
+  let best = Infinity;
+  let prev = wirePointAt(w, 0);
+  for (let i = 1; i <= N; i++) {
+    const p = wirePointAt(w, i / N);
+    best = Math.min(best, distToSegment(x, y, prev[0], prev[1], p[0], p[1]));
+    prev = p;
+  }
+  return best;
 }
 
 // Grid path builders (plan coordinates: u = feet east, v = feet south).
@@ -738,6 +881,18 @@ export default function Planner({ email }: { email: string }) {
   const [stamp, setStamp] = useState<{ type: string; rot: number } | null>(
     null,
   );
+  // Light Wire tool: wire mode is session-only (never persisted).
+  // While it is on, a TAP on the yard sets a wire endpoint — the
+  // first tap leaves a pending start marker, the second creates the
+  // wire and becomes the pending start for the next one (chaining).
+  // Entering wire mode clears stamp mode and vice versa. A focused
+  // wire (tapped in normal mode) is the wire counterpart of the
+  // focused component: the trash button deletes it.
+  const [wireMode, setWireMode] = useState(false);
+  const [wirePending, setWirePending] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  const [focusedWireId, setFocusedWireId] = useState<number | null>(null);
   // In-flight transforms (drag, group drag, component rotation) keyed by
   // placement id; server values show through wherever there is no entry.
   const [live, setLive] = useState<Record<number, Transform>>({});
@@ -809,6 +964,10 @@ export default function Planner({ email }: { email: string }) {
 
   const placements = useMemo(
     () => stateQuery.data?.placements ?? [],
+    [stateQuery.data],
+  );
+  const wires = useMemo(
+    () => stateQuery.data?.wires ?? [],
     [stateQuery.data],
   );
   // Painted terrain: server rows (non-dirt tiles only) with the current
@@ -1145,6 +1304,62 @@ export default function Planner({ email }: { email: string }) {
       })();
     },
   };
+  // Wires persist exactly like placements: optimistic local state,
+  // a temporary negative id swapped for the server id when the POST
+  // returns, and a failed save removes the optimistic row, surfaces
+  // the banner, and (for deletes) resyncs.
+  const addWireMutation = {
+    mutate: (w: Omit<WireRow, "id">) => {
+      const tempId = tempIdRef.current--;
+      applyData((cur) => ({
+        ...cur,
+        wires: [...cur.wires, { ...w, id: tempId }],
+      }));
+      void (async () => {
+        try {
+          const r = await fetch("/api/wires", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(w),
+          });
+          if (!r.ok) throw saveFailed(r.status);
+          const row = (await r.json()) as WireRow;
+          applyData((cur) => ({
+            ...cur,
+            wires: cur.wires.map((x) =>
+              x.id === tempId ? { ...x, id: row.id } : x,
+            ),
+          }));
+        } catch (e) {
+          applyData((cur) => ({
+            ...cur,
+            wires: cur.wires.filter((x) => x.id !== tempId),
+          }));
+          onSaveError(e);
+        }
+      })();
+    },
+  };
+  const removeWireMutation = {
+    mutate: (id: number) => {
+      applyData((cur) => ({
+        ...cur,
+        wires: cur.wires.filter((x) => x.id !== id),
+      }));
+      setFocusedWireId((cur) => (cur === id ? null : cur));
+      void (async () => {
+        try {
+          const r = await fetch(`/api/wires?id=${id}`, {
+            method: "DELETE",
+          });
+          if (!r.ok) throw saveFailed(r.status);
+        } catch (e) {
+          onSaveError(e);
+          resync();
+        }
+      })();
+    },
+  };
   const bgMutation = {
     mutate: (mode: BgMode) => {
       void (async () => {
@@ -1228,6 +1443,47 @@ export default function Planner({ email }: { email: string }) {
     [addMutation, screenToWorld],
   );
 
+  // --- light wires ------------------------------------------------------------
+  /** A tap on the yard in wire mode: resolves the endpoint (with
+      snapping — a tap within WIRE_SNAP_RADIUS of a Light Pole or a
+      tree takes that placement's exact position; any other tap is
+      used exactly as tapped), then either leaves it as the pending
+      start or completes a wire from the pending start to it. The
+      completed wire's far end becomes the pending start for the
+      next wire, so strings chain pole-to-pole without re-tapping. */
+  const wireTapAt = (clientX: number, clientY: number) => {
+    const world = screenToWorld(clientX, clientY);
+    if (!world) return;
+    let [x, y] = world;
+    if (!inLot(x, y)) return;
+    let snapD = WIRE_SNAP_RADIUS;
+    for (const p of placements) {
+      if (!WIRE_SNAP_TYPES.has(p.plantType)) continue;
+      const t = liveOf(p);
+      const d = Math.hypot(t.x - x, t.y - y);
+      if (d <= snapD) {
+        snapD = d;
+        x = t.x;
+        y = t.y;
+      }
+    }
+    if (!wirePending) {
+      setWirePending({ x, y });
+      return;
+    }
+    // A second tap on (nearly) the pending point itself is not a wire.
+    if (Math.hypot(x - wirePending.x, y - wirePending.y) < 0.25) return;
+    addWireMutation.mutate({
+      x1: wirePending.x,
+      y1: wirePending.y,
+      x2: x,
+      y2: y,
+      h1: WIRE_H,
+      h2: WIRE_H,
+    });
+    setWirePending({ x, y });
+  };
+
   // --- terrain painting -------------------------------------------------------
   /** Paints the single 1' tile under a world point (feet) with the active
       brush terrain, if that tile is inside the lot. */
@@ -1277,14 +1533,36 @@ export default function Planner({ email }: { email: string }) {
     setPaletteOpen(false);
   }, []);
 
+  /** Leaving wire mode drops the pending start marker with it. */
+  const exitWireMode = useCallback(() => {
+    setWireMode(false);
+    setWirePending(null);
+  }, []);
+
+  /** The Light Wire tile: a tap toggles wire mode (the tile is a
+      tool, not a placeable — placement stays drag-only for real
+      components). Turning it on ends brush and stamp mode and
+      closes the drawer so the yard is reachable for the two taps. */
+  const onWireTilePress = () => {
+    if (wireMode) {
+      exitWireMode();
+    } else {
+      exitBrush();
+      setStamp(null);
+      setWireMode(true);
+      setDrawerOpen(false);
+    }
+  };
+
   /** Brush button: opens the terrain palette; tapping it again (palette
       open or brush active) leaves brush mode. */
   const onBrushPress = () => {
     if (paletteOpen || brushTerrain) {
       exitBrush();
     } else {
-      // Opening the brush ends stamp mode.
+      // Opening the brush ends stamp mode and wire mode.
       setStamp(null);
+      exitWireMode();
       setPaletteOpen(true);
     }
   };
@@ -1293,7 +1571,9 @@ export default function Planner({ email }: { email: string }) {
     setBrushTerrain(key);
     setPaletteOpen(false);
     setStamp(null);
+    exitWireMode();
     setSelectedId(null);
+    setFocusedWireId(null);
     setDrawerOpen(false);
   };
 
@@ -1433,6 +1713,7 @@ export default function Planner({ email }: { email: string }) {
       // Painting starts on the yard, off any component: drop the
       // selection so nothing stays active while painting.
       setSelectedId(null);
+      setFocusedWireId(null);
       const world = screenToWorld(e.clientX, e.clientY);
       if (world) {
         strokeRef.current.clear();
@@ -1446,6 +1727,22 @@ export default function Planner({ email }: { email: string }) {
         paintTileAt(world[0], world[1]);
         return;
       }
+    }
+    // Wire mode: a press has exactly two possible outcomes — a TAP
+    // (sets a wire endpoint on release, in finishOnePointer) or a
+    // DRAG (pans, exactly as always). It never starts a component
+    // press or drag, wherever it lands, so the plain pan gesture
+    // carries both outcomes.
+    if (wireMode) {
+      s.one = {
+        kind: "pan",
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        moved: false,
+      };
+      s.mode = "one";
+      return;
     }
     const plantEl = (e.target as Element | null)?.closest?.(
       "[data-plant-id]",
@@ -1670,6 +1967,7 @@ export default function Planner({ email }: { email: string }) {
       // claimed the twist instead.
       s.deselectPending = false;
       setSelectedId(null);
+      setFocusedWireId(null);
     }
     if (g.kind === "paint") {
       commitStroke();
@@ -1687,6 +1985,7 @@ export default function Planner({ email }: { email: string }) {
         Math.hypot(e.clientX - g.startX, e.clientY - g.startY) <= 6
       ) {
         setStamp(null);
+        setFocusedWireId(null);
         setSelectedId(g.plantId);
       }
     } else if (g.kind === "plant") {
@@ -1744,16 +2043,39 @@ export default function Planner({ email }: { email: string }) {
       !g.moved &&
       Math.hypot(e.clientX - g.startX, e.clientY - g.startY) <= 6
     ) {
-      if (stamp) {
+      if (wireMode) {
+        // Wire mode: the tap sets a wire endpoint (see wireTapAt) —
+        // it neither stamps nor deselects.
+        wireTapAt(e.clientX, e.clientY);
+      } else if (stamp) {
         // Stamp mode: a TAP on empty ground places another copy of
         // the item last placed (same type, same rotation) and stamp
         // mode stays armed for the next tap. Only taps reach here —
         // a drag already panned via the move handler above.
         placeAt(stamp.type, e.clientX, e.clientY, stamp.rot);
       } else {
-        // A tap on empty ground just deselects — clicking off a
-        // component clears its highlight.
-        setSelectedId(null);
+        // A tap near a wire's curve focuses the wire (and unfocuses
+        // any plant); a tap on truly empty ground just deselects —
+        // clicking off clears the plant focus and the wire focus.
+        const world = screenToWorld(e.clientX, e.clientY);
+        let hit: WireRow | null = null;
+        let hitD = 0.6;
+        if (world) {
+          for (const w of wires) {
+            const d = wireDistance(w, world[0], world[1]);
+            if (d <= hitD) {
+              hitD = d;
+              hit = w;
+            }
+          }
+        }
+        if (hit) {
+          setSelectedId(null);
+          setFocusedWireId(hit.id);
+        } else {
+          setSelectedId(null);
+          setFocusedWireId(null);
+        }
       }
     }
   };
@@ -2233,6 +2555,11 @@ export default function Planner({ email }: { email: string }) {
         placeAtRef.current(t.type, ev.clientX, ev.clientY)
       ) {
         setDrawerOpen(false);
+        // Dragging a component out of the drawer exits wire mode,
+        // and arming stamp mode clears it too (the two are mutually
+        // exclusive).
+        setWireMode(false);
+        setWirePending(null);
         // Placement ends clean (nothing selected) and stamp mode arms
         // with the item just placed: subsequent taps on the yard stamp
         // copies of it. Dragging a different item out later switches
@@ -2457,6 +2784,49 @@ export default function Planner({ email }: { email: string }) {
     </button>
   );
 
+  // The Light Wire tile (Hardscape category): the same tile chrome
+  // as a component tile, but it is a TOOL — a plain tap toggles wire
+  // mode, and it never takes part in the drag-out watcher (no
+  // onTilePointerDown). Its icon is the wire itself: a sagging line
+  // with warm bulbs along it. The active state fills the tile so
+  // the mode reads at a glance.
+  const renderWireTile = () => (
+    <button
+      key="Light Wire"
+      type="button"
+      aria-label="String light wire tool"
+      aria-pressed={wireMode}
+      className="flex w-full items-center justify-center px-1 py-2"
+      style={{
+        background: wireMode ? "#7a6430" : "#595959",
+        border: wireMode ? "1px solid #ffd98a" : "1px solid #bfbfbf",
+        borderRadius: 5,
+        boxShadow: "3px 3px 0 0 #262626",
+        touchAction: "pan-y",
+      }}
+      onClick={onWireTilePress}
+    >
+      <svg
+        width="30"
+        height="30"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#f2ecd9"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path d="M3 5 Q12 11.5 21 5" />
+        <path d="M7.5 6.9 V8" />
+        <path d="M12 8.2 V9.3" />
+        <path d="M16.5 6.9 V8" />
+        <circle cx="7.5" cy="9.2" r="1.2" fill="#ffca7a" stroke="none" />
+        <circle cx="12" cy="10.5" r="1.2" fill="#ffca7a" stroke="none" />
+        <circle cx="16.5" cy="9.2" r="1.2" fill="#ffca7a" stroke="none" />
+      </svg>
+    </button>
+  );
+
   // Sub-header for the Roses accordion (type rows, then color rows):
   // a smaller, indented version of the category header — the same
   // plain tap toggle, chevron rotating open, no pointer handling of
@@ -2549,6 +2919,7 @@ export default function Planner({ email }: { email: string }) {
         <Yard3D
           placements={placements}
           terrain={stateQuery.data?.terrain ?? []}
+          wires={wires}
           bg={effectiveBg}
         />
       ) : (
@@ -2557,7 +2928,7 @@ export default function Planner({ email }: { email: string }) {
         className="absolute inset-0"
         style={{
           touchAction: "none",
-          cursor: brushTerrain ? "crosshair" : "grab",
+          cursor: brushTerrain || wireMode ? "crosshair" : "grab",
         }}
         onWheel={onWheel}
       >
@@ -2954,6 +3325,65 @@ export default function Planner({ email }: { email: string }) {
                     </g>
                   );
                 })}
+
+                {/* String-light wires: a flat, transparent overlay —
+                    just the sagging wire and its bulbs, no background
+                    (Jonathan). Drawn over the placements: the wires
+                    hang above everything in the yard. Pointer events
+                    pass through, so taps land on the canvas gesture
+                    layer exactly as if the wires weren't drawn. */}
+                <g pointerEvents="none">
+                  {wires.map((w) => {
+                    const [cx, cy] = wireControl(w);
+                    const isFocused = w.id === focusedWireId;
+                    return (
+                      <g key={`wire-${w.id}`}>
+                        <path
+                          d={`M${w.x1} ${WORLD_H - w.y1} Q${cx} ${WORLD_H - cy} ${w.x2} ${WORLD_H - w.y2}`}
+                          fill="none"
+                          stroke={isFocused ? "#ffd98a" : "#1c1a17"}
+                          strokeWidth={0.09}
+                        />
+                        {wireBulbs(w).map(([bx, by], i) => (
+                          <g key={i}>
+                            <circle
+                              cx={bx}
+                              cy={WORLD_H - by}
+                              r={0.14}
+                              fill="#ffca7a"
+                            />
+                            <circle
+                              cx={bx}
+                              cy={WORLD_H - by}
+                              r={0.06}
+                              fill="#fff3d6"
+                            />
+                          </g>
+                        ))}
+                      </g>
+                    );
+                  })}
+                  {/* Pending start marker while wire mode waits for
+                      the second tap. */}
+                  {wirePending && (
+                    <g>
+                      <circle
+                        cx={wirePending.x}
+                        cy={WORLD_H - wirePending.y}
+                        r={0.32}
+                        fill="none"
+                        stroke="#ffd98a"
+                        strokeWidth={0.09}
+                      />
+                      <circle
+                        cx={wirePending.x}
+                        cy={WORLD_H - wirePending.y}
+                        r={0.1}
+                        fill="#ffd98a"
+                      />
+                    </g>
+                  )}
+                </g>
               </g>
             </g>
           </svg>
@@ -3036,11 +3466,12 @@ export default function Planner({ email }: { email: string }) {
                 }}
                 onClick={() => {
                   if (mode === "3d") {
-                    // No drawer, palette, brush, or stamp mode in 3D.
+                    // No drawer, palette, brush, stamp, or wire mode in 3D.
                     setDrawerOpen(false);
                     setDrawerDrag(null);
                     setPaletteOpen(false);
                     setStamp(null);
+                    exitWireMode();
                   }
                   setViewMode(mode);
                 }}
@@ -3177,18 +3608,21 @@ export default function Planner({ email }: { email: string }) {
             GRP
           </button>
         )}
-        {(highlighted.size > 0 || selectedId != null) && (
+        {(highlighted.size > 0 || selectedId != null || focusedWireId != null) && (
           <button
             type="button"
             aria-label={
               highlighted.size > 0
                 ? "Remove highlighted components"
-                : "Remove focused component"
+                : focusedWireId != null
+                  ? "Remove focused wire"
+                  : "Remove focused component"
             }
             className={`${btnCls} h-7 w-7`}
             style={{ background: "#8c3520", borderColor: "#a53f26", color: "#ffffff" }}
             onClick={() => {
               if (highlighted.size > 0) onRemoveHighlighted();
+              else if (focusedWireId != null) removeWireMutation.mutate(focusedWireId);
               else if (selectedId != null) removeMutation.mutate(selectedId);
             }}
           >
@@ -3346,9 +3780,14 @@ export default function Planner({ email }: { email: string }) {
                       </svg>
                     </button>
                     {open &&
-                      (cat.name === "Roses"
-                        ? renderRoseGroups()
-                        : cat.defs.map(renderDrawerTile))}
+                      (cat.name === "Roses" ? (
+                        renderRoseGroups()
+                      ) : (
+                        <>
+                          {cat.defs.map(renderDrawerTile)}
+                          {cat.name === "Hardscape" && renderWireTile()}
+                        </>
+                      ))}
                   </div>
                 );
               })}

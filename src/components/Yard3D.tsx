@@ -61,6 +61,18 @@ export interface TerrainLike {
   terrain: string;
 }
 
+/** A string-light wire, in the API's shape: endpoints in plan feet
+    (x east, y north) and the height each end hangs at. */
+export interface WireLike {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  h1: number;
+  h2: number;
+}
+
 // Plan geometry — mirrors App.tsx (feet; origin at the SW corner of the
 // lot, x = east, y = north). In three.js the plan maps to X = east,
 // Z = -north (north away from the default camera), Y = up.
@@ -526,6 +538,112 @@ function buildBrickRing(): THREE.Group {
   return g;
 }
 
+
+const POLE_C = "#17161a"; // matte black light pole / wire
+const LAMP_EMISSIVE = "#ffb45c";
+
+/** The string-light pole (the Costco 2-pack), in local feet: a matte
+    black tapered pole on a small base disc, a curved hook at the
+    top, and a warm lamp globe hanging under the hook's tip. Total
+    pole height comes from the def (10'). */
+function buildLightPole(poleH: number): THREE.Group {
+  const g = new THREE.Group();
+  // Base disc: Ø0.9', 0.12 tall.
+  g.add(
+    mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 20), POLE_C, 0, 0.06, 0),
+  );
+  // Tapered pole: r 0.09 at the base to r 0.06 at the top.
+  const shaftH = poleH - 0.12;
+  g.add(
+    mesh(
+      new THREE.CylinderGeometry(0.06, 0.09, shaftH, 10),
+      POLE_C,
+      0,
+      0.12 + shaftH / 2,
+      0,
+    ),
+  );
+  // Hook: a half torus (r 0.55) centered beside the pole top — one
+  // end lands on the pole top, the arch curves over, and the free
+  // tip points down at x = +1.1.
+  const hook = mesh(
+    new THREE.TorusGeometry(0.55, 0.04, 8, 20, Math.PI),
+    POLE_C,
+    0.55,
+    poleH,
+    0,
+  );
+  g.add(hook);
+  // Lamp globe (Ø0.28) hanging under the hook tip on a short stem.
+  const stem = mesh(
+    new THREE.CylinderGeometry(0.02, 0.02, 0.16, 6),
+    POLE_C,
+    1.1,
+    poleH - 0.08,
+    0,
+  );
+  stem.castShadow = false;
+  g.add(stem);
+  const globe = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 14, 10),
+    new THREE.MeshStandardMaterial({
+      color: "#3a2c14",
+      emissive: LAMP_EMISSIVE,
+      emissiveIntensity: 1.2,
+      roughness: 0.6,
+    }),
+  );
+  globe.position.set(1.1, poleH - 0.16 - 0.14, 0);
+  g.add(globe);
+  return g;
+}
+
+/** A string-light wire: a near-black tube along a quadratic curve
+    whose midpoint sags below the endpoints' average height, with
+    warm bulbs hung under the curve every ~1.5 ft (minimum 3). The
+    sag formula matches the Top view's exactly. */
+function buildWire(w: WireLike): THREE.Group {
+  const g = new THREE.Group();
+  const span = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+  const sag = Math.min(0.35 + 0.04 * span, 1.3);
+  const curve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(w.x1, w.h1, -w.y1),
+    new THREE.Vector3(
+      (w.x1 + w.x2) / 2,
+      (w.h1 + w.h2) / 2 - sag,
+      -(w.y1 + w.y2) / 2,
+    ),
+    new THREE.Vector3(w.x2, w.h2, -w.y2),
+  );
+  const tube = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 20, 0.03, 6),
+    mat(POLE_C),
+  );
+  tube.castShadow = false;
+  g.add(tube);
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: "#3a2c14",
+    emissive: LAMP_EMISSIVE,
+    emissiveIntensity: 1.4,
+    roughness: 0.6,
+  });
+  const n = Math.max(3, Math.floor(curve.getLength() / 1.5));
+  for (let i = 1; i <= n; i++) {
+    const pt = curve.getPoint(i / (n + 1));
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.02, 0.12, 5),
+      mat(POLE_C),
+    );
+    stem.position.set(pt.x, pt.y - 0.06, pt.z);
+    stem.castShadow = false;
+    g.add(stem);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), bulbMat);
+    bulb.position.set(pt.x, pt.y - 0.12 - 0.09, pt.z);
+    bulb.castShadow = false;
+    g.add(bulb);
+  }
+  return g;
+}
 
 // --- watercolor-textured smooth foliage ------------------------------------
 // Fourth pass (2026-11-28): Jonathan rejected flat-shaded low-poly
@@ -1330,6 +1448,10 @@ function buildPlant(plantType: string): THREE.Group {
       g.add(buildBrickRing());
       break;
     }
+    case "lightPole": {
+      g.add(buildLightPole(hgt));
+      break;
+    }
     default: {
       g.add(canopy(Math.max(0.5, d / 2), "#3e7a2e", 0, d / 2 + 0.3, 0));
     }
@@ -1342,10 +1464,12 @@ function buildPlant(plantType: string): THREE.Group {
 export function Yard3D({
   placements,
   terrain,
+  wires,
   bg,
 }: {
   placements: PlacementLike[];
   terrain: TerrainLike[];
+  wires: WireLike[];
   bg: "dirt" | "photo";
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -1509,6 +1633,11 @@ export function Yard3D({
         obj.rotation.y = (-p.rot * Math.PI) / 180;
         scene.add(obj);
       }
+
+      // String-light wires strung between their endpoints.
+      for (const w of wires) {
+        scene.add(buildWire(w));
+      }
     };
 
     let built = false;
@@ -1640,7 +1769,7 @@ export function Yard3D({
     };
     // Rebuild when the underlying plan data or background changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placements, terrain, bg]);
+  }, [placements, terrain, wires, bg]);
 
   // --- camera gestures (look only — nothing here edits the plan) ----------
   // REWRITTEN FROM ZERO (2026-11-28). The previous implementation

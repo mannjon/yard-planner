@@ -45,7 +45,8 @@ export type PlantIconName =
   | "paver"
   | "uShape"
   | "archTrellis"
-  | "brickRing";
+  | "brickRing"
+  | "lightPole";
 
 export interface PlantDef {
   type: string;
@@ -274,6 +275,20 @@ export const PLANTS: PlantDef[] = [
     ring: "#5f3423",
     composite: "brickRing",
   },
+  // String-light pole (added 2026-11-28 at Jonathan's request — the
+  // 2-pack sold at Costco): a slim black pole, 10' tall exactly, with
+  // a hook at the top for hanging string lights. Round 1' footprint
+  // (its base disc). For round defs `h` is the pole's height, which
+  // drives the 3D builder.
+  {
+    type: "Light Pole",
+    diameter: 1,
+    icon: "lightPole",
+    h: 10,
+    sizeLabel: "10′ pole",
+    fill: "rgba(23, 22, 26, 0.9)",
+    ring: "#cfc8b8",
+  },
 ];
 
 export function plantByType(type: string): PlantDef {
@@ -410,7 +425,7 @@ const CATEGORY_TYPES: { name: string; types: string[] }[] = [
   },
   {
     name: "Hardscape",
-    types: ["2x6 Board", "Paver", "U Shape", "Arch Trellis", "Brick Ring"],
+    types: ["2x6 Board", "Paver", "U Shape", "Arch Trellis", "Brick Ring", "Light Pole"],
   },
 ];
 
@@ -750,6 +765,18 @@ const GLYPHS: Record<Exclude<PlantIconName, RoseIconName>, ReactNode> = {
       <path d="M7.9 16.1 L6.2 17.8" />
       <path d="M16.1 16.1 L17.8 17.8" />
       <path d="M7.9 7.9 L6.2 6.2" />
+    </>
+  ),
+  // String-light pole, front elevation: a slim pole on a small base,
+  // a hook curving over at the top, and one warm lamp dot hanging
+  // under the hook's tip.
+  lightPole: (
+    <>
+      <path d="M11 21 V4.5" />
+      <path d="M11 4.5 C11 2.9 12.1 2 13.5 2.2 C14.9 2.4 15.6 3.5 15.1 4.9" />
+      <path d="M15.1 4.9 V6.4" />
+      <circle cx="15.1" cy="7.6" r="1.15" fill="#ffb45c" stroke="none" />
+      <path d="M7.5 21 H14.5" />
     </>
   ),
 };

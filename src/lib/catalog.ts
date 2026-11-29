@@ -21,9 +21,23 @@ export interface TerrainTile {
   type: string;
 }
 
+/** A string-light wire: two endpoints in plan feet (x east, y north)
+    plus the height each end hangs at. Wires are not placements —
+    they have their own table and API route. */
+export interface Wire {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  h1: number;
+  h2: number;
+}
+
 export interface LayoutData {
   placements: Placement[];
   terrain: TerrainTile[];
+  wires: Wire[];
   settings: Record<string, string>;
 }
 
@@ -128,6 +142,7 @@ export const COMPONENT_MAP: Record<string, { type: string }> =
       "U Shape",
       "Arch Trellis",
       "Brick Ring",
+      "Light Pole",
     ].map((type) => [type, { type }]),
   );
 
