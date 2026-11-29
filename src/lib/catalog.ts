@@ -137,6 +137,8 @@ export const TERRAIN_TYPES = [
   "Sand",
   "Gravel",
   "Pine Bark",
+  "Black Mulch",
+  "Brown Mulch",
   "Bermuda",
   "Clover",
 ] as const;

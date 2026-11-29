@@ -36,7 +36,12 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { plantByType } from "./plants";
-import { FOLIAGE_TEX, ROSE_TEX } from "../lib/textures";
+import {
+  FOLIAGE_TEX,
+  ROSE_SINGLE_TEX,
+  SUNSET_TEX,
+  TERRAIN_TEX,
+} from "../lib/textures";
 
 // The aerial lives in the Next app's public/ folder.
 const aerialUrl = "/aerial.jpg";
@@ -77,9 +82,56 @@ const TERRAIN_BASE: Record<string, string> = {
   sand: "#d9c08d",
   gravel: "#83837f",
   pineBark: "#452a18",
+  blackMulch: "#201913",
+  brownMulch: "#6e4a2a",
   bermuda: "#6f9c3a",
   clover: "#2e6b2a",
 };
+
+// --- terrain paintings -------------------------------------------------------
+// Fifth pass (2026-11-28): the ground wears the same watercolor ground
+// paintings as the Top view — TERRAIN_TEX is keyed by the terrain API
+// names, the planner's terrain keys map to those names here. The
+// paintings load async from their data URIs; buildGroundCanvas falls
+// back to the flat TERRAIN_BASE color (plus the old speckle) for any
+// painting that hasn't arrived, and the scene rebuilds the ground
+// canvas each time another painting lands.
+
+const TERRAIN_NAME_BY_KEY: Record<string, string> = {
+  dirt: "Dirt",
+  zoysia: "Zoysia",
+  sand: "Sand",
+  gravel: "Gravel",
+  pineBark: "Pine Bark",
+  blackMulch: "Black Mulch",
+  brownMulch: "Brown Mulch",
+  bermuda: "Bermuda",
+  clover: "Clover",
+};
+
+const terrainImgByKey = new Map<string, HTMLImageElement>();
+let terrainImgsStarted = false;
+const terrainReadyCbs: Array<() => void> = [];
+
+function ensureTerrainImages(cb?: () => void): void {
+  if (cb) terrainReadyCbs.push(cb);
+  if (terrainImgsStarted) return;
+  terrainImgsStarted = true;
+  for (const [key, name] of Object.entries(TERRAIN_NAME_BY_KEY)) {
+    const uri = TERRAIN_TEX[name];
+    if (!uri) continue;
+    const img = new Image();
+    img.onload = () => {
+      terrainImgByKey.set(key, img);
+      for (const f of terrainReadyCbs) f();
+    };
+    img.src = uri;
+  }
+}
+
+function terrainImage(key: string): HTMLImageElement | null {
+  return terrainImgByKey.get(key) ?? null;
+}
 
 // --- camera helpers ---------------------------------------------------------
 
@@ -155,9 +207,14 @@ function mulberry32(seed: number): () => number {
 /**
  * Builds the ground texture on a canvas in plan space (1 unit = 1 foot,
  * canvas x = east, canvas y = south from the lot's north edge).
- * Dirt mode: dirt speckle + painted tiles at full strength.
+ * Dirt mode: dirt + painted tiles at full strength.
  * Photo mode: dirt, then the registered aerial, then the painted tiles
  * at 55% — the same layering the Top view draws.
+ * Surfaces are the watercolor ground paintings (see the terrain
+ * paintings section above): the base lot is the dirt painting tiled
+ * at one painting per foot and each painted tile's 1 ft cell is
+ * filled with its own painting; any painting that hasn't loaded yet
+ * falls back to its flat color + speckle.
  */
 function buildGroundCanvas(
   bg: "dirt" | "photo",
@@ -172,21 +229,41 @@ function buildGroundCanvas(
   if (!ctx) return canvas;
   const rand = mulberry32(20261127);
 
-  // Dirt base + speckle.
-  ctx.fillStyle = TERRAIN_BASE.dirt!;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const dirtTones = ["#5a3d27", "#7d5a38", "#54381f", "#86643f", "#5f4028"];
-  for (let i = 0; i < 5200; i++) {
-    ctx.fillStyle = dirtTones[Math.floor(rand() * dirtTones.length)]!;
-    ctx.beginPath();
-    ctx.arc(
-      rand() * canvas.width,
-      rand() * canvas.height,
-      0.7 + rand() * 2.1,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
+  // Dirt base: the dirt painting tiled at one painting per foot when
+  // it has loaded; the flat color + speckle until then.
+  const dirtImg = terrainImage("dirt");
+  let dirtPainted = false;
+  if (dirtImg) {
+    const cell = document.createElement("canvas");
+    cell.width = ppf;
+    cell.height = ppf;
+    const cctx = cell.getContext("2d");
+    if (cctx) {
+      cctx.drawImage(dirtImg, 0, 0, ppf, ppf);
+      const pat = ctx.createPattern(cell, "repeat");
+      if (pat) {
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        dirtPainted = true;
+      }
+    }
+  }
+  if (!dirtPainted) {
+    ctx.fillStyle = TERRAIN_BASE.dirt!;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const dirtTones = ["#5a3d27", "#7d5a38", "#54381f", "#86643f", "#5f4028"];
+    for (let i = 0; i < 5200; i++) {
+      ctx.fillStyle = dirtTones[Math.floor(rand() * dirtTones.length)]!;
+      ctx.beginPath();
+      ctx.arc(
+        rand() * canvas.width,
+        rand() * canvas.height,
+        0.7 + rand() * 2.1,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
   }
 
   // Photo mode: drape the registered aerial over the dirt.
@@ -203,9 +280,15 @@ function buildGroundCanvas(
   ctx.save();
   if (bg === "photo") ctx.globalAlpha = 0.55;
   for (const t of terrain) {
-    const base = TERRAIN_BASE[t.terrain] ?? TERRAIN_BASE.dirt!;
     const cx = t.x * ppf;
     const cy = (WORLD_H - t.y - 1) * ppf;
+    const img = terrainImage(t.terrain);
+    if (img) {
+      // The tile's 1 ft cell filled with its ground painting.
+      ctx.drawImage(img, cx, cy, ppf, ppf);
+      continue;
+    }
+    const base = TERRAIN_BASE[t.terrain] ?? TERRAIN_BASE.dirt!;
     ctx.fillStyle = base;
     ctx.fillRect(cx, cy, ppf, ppf);
     // A few darker speckles per tile so painted areas keep texture.
@@ -458,15 +541,42 @@ function buildBrickRing(): THREE.Group {
 // with each variety's own bloom color. Canopy volumes, underside
 // heights, bloom sizes/counts and the brown canes are unchanged
 // from the third pass — only the surface treatment changed.
+//
+// Fifth pass (2026-11-28): one more layer of fidelity, plus the
+// ground joins the style. The ground canvas and the Top view now
+// paint every terrain with its own detailed watercolor ground
+// texture (individual grass blades, clover leaves, gravel stones,
+// mulch chips — TERRAIN_TEX in src/lib/textures.ts), including two
+// new terrains, Black Mulch and Brown Mulch. The plant paintings
+// sample at maximum anisotropy; foliage repeat scales per canopy
+// so leaves land ~0.15 ft; every canopy hides a dark-green core at
+// 0.82x so gaps read as shadowed interior; blooms wear a single
+// cropped rose (ROSE_SINGLE_TEX) instead of the packed sheet. And
+// the sky is now the sunset over Jonathan's own yard (SUNSET_TEX),
+// with dusky-plum fog to match.
 
 let foliageTex: THREE.Texture | null = null;
 let roseTex: THREE.Texture | null = null;
 const texReadyCbs: Array<() => void> = [];
 
+// Fifth pass: the paintings sample at the renderer's maximum
+// anisotropy (set from the scene effect before the first build) so
+// the ink detail stays crisp at grazing angles and deep zooms.
+// Every plant texture (the two bases and each per-canopy foliage
+// clone) registers here so the value reaches all of them.
+let plantAniso = 4;
+const plantTexRegistry = new Set<THREE.Texture>();
+
+function setPlantAnisotropy(n: number): void {
+  plantAniso = n;
+  for (const t of plantTexRegistry) t.anisotropy = n;
+}
+
 /**
  * Loads the two paintings once (base64 data URIs). `cb` fires when
  * a texture image arrives, so the render-on-demand loop can draw a
- * frame once the skins are on.
+ * frame once the skins are on. Blooms wear ROSE_SINGLE_TEX — one
+ * complete painted rose per head — instead of the packed sheet.
  */
 function ensurePlantTextures(cb?: () => void): void {
   if (foliageTex) {
@@ -483,33 +593,53 @@ function ensurePlantTextures(cb?: () => void): void {
     for (const f of texReadyCbs.splice(0)) f();
   };
   foliageTex = loader.load(FOLIAGE_TEX, done);
-  roseTex = loader.load(ROSE_TEX, done);
+  roseTex = loader.load(ROSE_SINGLE_TEX, done);
   for (const t of [foliageTex, roseTex]) {
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 4;
+    t.anisotropy = plantAniso;
+    plantTexRegistry.add(t);
   }
-  // Painted leaves land at real leaf scale at 2x2 repeat per canopy.
-  foliageTex.repeat.set(2, 2);
+}
+
+/**
+ * Foliage repeat for a canopy of radius r ft, scaled per canopy so
+ * the painted leaves land at ~0.15 ft on a bush of any size (the
+ * fourth pass used a flat 2x2 repeat everywhere, ~0.2 ft leaves on
+ * a rose bush and far bigger on a shade tree).
+ */
+function foliageRep(r: number): number {
+  return Math.min(24, Math.max(2, Math.round(1.57 * r)));
 }
 
 /** Near-white tints so the painting reads true, varied per bush. */
 const FOLIAGE_TINTS = ["#ffffff", "#eef5e6", "#e2efdb"];
 
 const foliageMatCache = new Map<string, THREE.MeshStandardMaterial>();
-function foliageMat(tint: string): THREE.MeshStandardMaterial {
-  let m = foliageMatCache.get(tint);
+function foliageMat(tint: string, rep: number): THREE.MeshStandardMaterial {
+  const key = `${tint}|${rep}`;
+  let m = foliageMatCache.get(key);
   if (!m) {
     ensurePlantTextures();
+    // Per-repeat clone of the foliage painting (clones share the
+    // decoded image; only the UV repeat differs).
+    let map = foliageTex;
+    if (foliageTex && rep !== 1) {
+      map = foliageTex.clone();
+      map.repeat.set(rep, rep);
+      map.anisotropy = plantAniso;
+      map.needsUpdate = true;
+      plantTexRegistry.add(map);
+    }
     m = new THREE.MeshStandardMaterial({
-      map: foliageTex,
+      map,
       color: tint,
       roughness: 0.95,
       metalness: 0,
       flatShading: false,
     });
-    foliageMatCache.set(tint, m);
+    foliageMatCache.set(key, m);
   }
   return m;
 }
@@ -580,6 +710,28 @@ function volRadius(vol: Vol, dx: number, dy: number, dz: number): number {
   );
 }
 
+/**
+ * Interior depth core (fifth pass): a smooth dark-green volume at
+ * 0.82x inside every canopy, so any gap between the painted outer
+ * volumes reads as shadowed interior foliage, never as hollow.
+ */
+const CANOPY_CORE_COLOR = "#1e3a17";
+function addCanopyCore(
+  g: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  seed: number,
+): void {
+  const core = new THREE.Mesh(smoothBlobGeo(seed + 31), mat(CANOPY_CORE_COLOR, 1));
+  core.position.set(x, y, z);
+  core.scale.set(rx * 0.82, ry * 0.82, rz * 0.82);
+  g.add(core);
+}
+
 /** One smooth watercolor-skinned canopy volume (an ellipsoid). */
 function addCanopyVol(
   g: THREE.Group,
@@ -587,7 +739,11 @@ function addCanopyVol(
   tint: string,
   seed: number,
 ): void {
-  const m = new THREE.Mesh(smoothBlobGeo(seed), foliageMat(tint));
+  addCanopyCore(g, vol.cx, vol.cy, vol.cz, vol.rx, vol.ry, vol.rz, seed);
+  const m = new THREE.Mesh(
+    smoothBlobGeo(seed),
+    foliageMat(tint, foliageRep((vol.rx + vol.rz) / 2)),
+  );
   m.position.set(vol.cx, vol.cy, vol.cz);
   m.scale.set(vol.rx, vol.ry, vol.rz);
   m.castShadow = true;
@@ -607,16 +763,22 @@ function texCanopy(
   z = 0,
   squash = 0.78,
   seed = 7,
-): THREE.Mesh {
+): THREE.Group {
+  const g = new THREE.Group();
+  addCanopyCore(g, x, y, z, r, r * squash, r, seed);
   const m = new THREE.Mesh(
     smoothBlobGeo(seed),
-    foliageMat(FOLIAGE_TINTS[Math.abs(seed) % FOLIAGE_TINTS.length]!),
+    foliageMat(
+      FOLIAGE_TINTS[Math.abs(seed) % FOLIAGE_TINTS.length]!,
+      foliageRep(r),
+    ),
   );
   m.position.set(x, y, z);
   m.scale.set(r, r * squash, r);
   m.castShadow = true;
   m.receiveShadow = true;
-  return m;
+  g.add(m);
+  return g;
 }
 
 interface BloomSpot {
@@ -697,10 +859,11 @@ function bloomGeo(size: number): THREE.SphereGeometry {
 
 /**
  * Pins `count` rose heads onto the canopy volumes: each is a
- * smooth squashed sphere wearing the rose painting, tinted with
- * the variety's bloom color (bloom2 every third head), randomly
- * rotated so the painted roses vary head to head. No separate
- * center cup — the painting has its own centers.
+ * smooth squashed sphere wearing a single painted rose
+ * (ROSE_SINGLE_TEX), tinted with the variety's bloom color
+ * (bloom2 every third head), randomly rotated so the painted
+ * roses vary head to head. No separate center cup — the
+ * painting has its own centers.
  */
 function placeBlooms(
   g: THREE.Group,
@@ -1237,13 +1400,28 @@ export function Yard3D({
     let disposed = false;
     let raf = 0;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#0d0d0d");
-    scene.fog = new THREE.Fog("#0d0d0d", 420, 950);
+    // Fifth pass: the sky is the sunset over Jonathan's own yard
+    // (the supplied photo, SUNSET_TEX). The dusky plum is both the
+    // pre-load background and the fog color — fog distances stay
+    // 420-950 so the lot itself stays clear and only the far
+    // surround fades into the evening.
+    scene.background = new THREE.Color("#2a1e2e");
+    scene.fog = new THREE.Fog("#2a1e2e", 420, 950);
+    const sunsetTex = new THREE.TextureLoader().load(SUNSET_TEX, () => {
+      dirtyRef.current = true;
+    });
+    sunsetTex.colorSpace = THREE.SRGBColorSpace;
+    scene.background = sunsetTex;
 
     // Near plane at 0.1 ft: the orbit distance now goes down to
     // 3.5 ft (zoom way in on a single bush) without clipping.
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 2200);
     cameraRef.current = camera;
+
+    // The plant paintings sample at the renderer's maximum
+    // anisotropy; this must land before the first scene build so
+    // every texture (and per-canopy clone) picks it up.
+    setPlantAnisotropy(renderer.capabilities.getMaxAnisotropy());
 
     // Start the watercolor paintings loading; when they arrive,
     // draw a frame so the textured skins show.
@@ -1275,8 +1453,16 @@ export function Yard3D({
     surround.receiveShadow = true;
     scene.add(surround);
 
+    // The live ground canvas/texture and the photo it was built
+    // with, so terrain paintings that arrive after the build can
+    // repaint the ground in place (see ensureTerrainImages below).
+    let groundCanvas: HTMLCanvasElement | null = null;
+    let groundTexLive: THREE.CanvasTexture | null = null;
+    let builtPhoto: HTMLImageElement | null = null;
+
     const buildScene = (photo: HTMLImageElement | null) => {
       if (disposed) return;
+      builtPhoto = photo;
       // Ground: the lot polygon with the canvas ground texture.
       const shape = new THREE.Shape();
       LOT.forEach(([x, y], i) => {
@@ -1286,9 +1472,9 @@ export function Yard3D({
       shape.closePath();
       const groundGeo = new THREE.ShapeGeometry(shape);
       groundGeo.rotateX(-Math.PI / 2);
-      const groundTex = new THREE.CanvasTexture(
-        buildGroundCanvas(bg, terrain, photo),
-      );
+      groundCanvas = buildGroundCanvas(bg, terrain, photo);
+      const groundTex = new THREE.CanvasTexture(groundCanvas);
+      groundTexLive = groundTex;
       groundTex.colorSpace = THREE.SRGBColorSpace;
       groundTex.repeat.set(1 / WORLD_W, 1 / WORLD_H);
       groundTex.anisotropy = Math.min(
@@ -1349,6 +1535,20 @@ export function Yard3D({
     } else {
       buildOnce(null);
     }
+
+    // Terrain paintings load async: each arrival repaints the ground
+    // canvas with whatever paintings are ready (buildGroundCanvas
+    // falls back to flat color for the rest) and flags a redraw.
+    ensureTerrainImages(() => {
+      if (disposed || !groundCanvas || !groundTexLive) return;
+      const fresh = buildGroundCanvas(bg, terrain, builtPhoto);
+      const g2 = groundCanvas.getContext("2d");
+      if (!g2) return;
+      g2.clearRect(0, 0, groundCanvas.width, groundCanvas.height);
+      g2.drawImage(fresh, 0, 0);
+      groundTexLive.needsUpdate = true;
+      dirtyRef.current = true;
+    });
 
     // Pixel ratio capped at 1.5: at a phone's full 2-3x ratio the
     // fragment cost of this scene quadruples for no visible gain.

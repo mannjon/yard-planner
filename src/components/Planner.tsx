@@ -17,6 +17,7 @@ import {
   type PlantDef,
 } from "./plants";
 import { Yard3D } from "./Yard3D";
+import { TERRAIN_TEX } from "../lib/textures";
 
 // The aerial lives in the Next app's public/ folder.
 const aerialUrl = "/aerial.jpg";
@@ -64,6 +65,8 @@ const TERRAIN_TO_API: Record<string, string> = {
   sand: "Sand",
   gravel: "Gravel",
   pineBark: "Pine Bark",
+  blackMulch: "Black Mulch",
+  brownMulch: "Brown Mulch",
   bermuda: "Bermuda",
   clover: "Clover",
 };
@@ -72,6 +75,8 @@ const TERRAIN_FROM_API: Record<string, string> = {
   Sand: "sand",
   Gravel: "gravel",
   "Pine Bark": "pineBark",
+  "Black Mulch": "blackMulch",
+  "Brown Mulch": "brownMulch",
   Bermuda: "bermuda",
   Clover: "clover",
 };
@@ -300,11 +305,12 @@ function inLot(x: number, y: number): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Paintable ground terrain. Dirt is the default ground (the existing dirt
-// texture) and is never stored — painting dirt erases a tile back to it.
-// Every other terrain has its own procedural SVG pattern (defined in the
-// canvas <defs>) in the same speckle style as the dirt texture. `base` is
-// the flat color used for the palette swatch chip.
+// Paintable ground terrain. Dirt is the default ground and is never
+// stored — painting dirt erases a tile back to it. Every terrain's SVG
+// pattern (defined in the canvas <defs>) is filled with its watercolor
+// ground painting from src/lib/textures.ts (TERRAIN_TEX, keyed by the
+// label/API name), one pattern cell per 1 ft tile; `base` is the flat
+// color under the painting and the palette swatch chip color.
 // ---------------------------------------------------------------------------
 const TERRAINS = [
   { key: "dirt", label: "Dirt", base: "#6b4a2f", pattern: "dirtTex" },
@@ -312,6 +318,8 @@ const TERRAINS = [
   { key: "sand", label: "Sand", base: "#d9c08d", pattern: "sandTex" },
   { key: "gravel", label: "Gravel", base: "#8a8a86", pattern: "gravelTex" },
   { key: "pineBark", label: "Pine Bark", base: "#503018", pattern: "pineBarkTex" },
+  { key: "blackMulch", label: "Black Mulch", base: "#201913", pattern: "blackMulchTex" },
+  { key: "brownMulch", label: "Brown Mulch", base: "#6e4a2a", pattern: "brownMulchTex" },
   { key: "bermuda", label: "Bermuda", base: "#6f9c3a", pattern: "bermudaTex" },
   { key: "clover", label: "Clover", base: "#2e6b2a", pattern: "cloverTex" },
 ] as const;
@@ -2561,159 +2569,134 @@ export default function Planner({ email }: { email: string }) {
             aria-label="Yard plan"
           >
             <defs>
+              {/* Terrain fills: each pattern cell is exactly one 1 ft
+                  tile, filled with that terrain's watercolor ground
+                  painting (TERRAIN_TEX) over its flat base color. */}
               <pattern
                 id="dirtTex"
-                width="7"
-                height="7"
+                width="1"
+                height="1"
                 patternUnits="userSpaceOnUse"
               >
-                <rect width="7" height="7" fill="#6b4a2f" />
-                <circle cx="1.2" cy="1.6" r="0.42" fill="#5a3d27" />
-                <circle cx="3.8" cy="0.9" r="0.3" fill="#7d5a38" />
-                <circle cx="5.9" cy="2.4" r="0.5" fill="#54381f" />
-                <circle cx="2.4" cy="3.9" r="0.28" fill="#86643f" />
-                <circle cx="6.4" cy="5.1" r="0.34" fill="#7d5a38" />
-                <circle cx="0.8" cy="5.8" r="0.46" fill="#5f4028" />
-                <circle cx="4.4" cy="6.3" r="0.26" fill="#8a6a42" />
-                <circle cx="5.2" cy="3.6" r="0.18" fill="#4c3018" />
-                <circle cx="1.9" cy="0.4" r="0.2" fill="#755231" />
-                <path d="M2.9 5.6 l1.1 -0.5" stroke="#4c3018" strokeWidth="0.22" />
-                <path d="M5.6 6.6 l0.9 -0.7" stroke="#86643f" strokeWidth="0.2" />
+                <rect width="1" height="1" fill="#6b4a2f" />
+                <image
+                  href={TERRAIN_TEX["Dirt"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
               </pattern>
-              {/* Zoysia: rich green, fine dense grass speckle */}
               <pattern
                 id="zoysiaTex"
-                width="3"
-                height="3"
+                width="1"
+                height="1"
                 patternUnits="userSpaceOnUse"
               >
-                <rect width="3" height="3" fill="#3e7a2e" />
-                <g strokeWidth="0.14" strokeLinecap="round">
-                  <path d="M0.4 2.6 l0.25 -0.7" stroke="#2f6122" />
-                  <path d="M1.1 1.2 l0.2 -0.6" stroke="#4c8a36" />
-                  <path d="M1.8 2.9 l0.25 -0.65" stroke="#356b24" />
-                  <path d="M2.5 0.9 l0.2 -0.6" stroke="#57a047" />
-                  <path d="M0.8 0.5 l0.22 -0.55" stroke="#356b24" />
-                  <path d="M2.9 2.1 l0.2 -0.6" stroke="#4c8a36" />
-                  <path d="M1.5 1.9 l0.22 -0.6" stroke="#2f6122" />
-                  <path d="M2.2 1.5 l0.2 -0.55" stroke="#57a047" />
-                  <path d="M0.3 1.4 l0.22 -0.6" stroke="#4c8a36" />
-                  <path d="M2.7 2.8 l0.2 -0.55" stroke="#356b24" />
-                </g>
-                <circle cx="1.3" cy="2.4" r="0.16" fill="#356b24" />
-                <circle cx="2.4" cy="0.3" r="0.14" fill="#4c8a36" />
-                <circle cx="0.6" cy="1.9" r="0.13" fill="#57a047" />
+                <rect width="1" height="1" fill="#3e7a2e" />
+                <image
+                  href={TERRAIN_TEX["Zoysia"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
               </pattern>
-              {/* Bermuda: lighter yellow-green grass, different speckle */}
               <pattern
                 id="bermudaTex"
-                width="3.4"
-                height="3.4"
+                width="1"
+                height="1"
                 patternUnits="userSpaceOnUse"
               >
-                <rect width="3.4" height="3.4" fill="#6f9c3a" />
-                <g strokeWidth="0.15" strokeLinecap="round">
-                  <path d="M0.5 3.0 l0.35 -0.6" stroke="#5d8a30" />
-                  <path d="M1.4 1.4 l0.3 -0.55" stroke="#83ae48" />
-                  <path d="M2.2 3.2 l0.35 -0.6" stroke="#689434" />
-                  <path d="M2.9 1.0 l0.3 -0.55" stroke="#8abb52" />
-                  <path d="M0.9 0.6 l0.32 -0.5" stroke="#689434" />
-                  <path d="M3.2 2.4 l0.3 -0.55" stroke="#83ae48" />
-                  <path d="M1.8 2.2 l0.32 -0.55" stroke="#5d8a30" />
-                  <path d="M0.4 1.9 l0.3 -0.5" stroke="#8abb52" />
-                </g>
-                <circle cx="1.5" cy="2.8" r="0.2" fill="#a3c168" />
-                <circle cx="2.6" cy="1.8" r="0.17" fill="#5d8a30" />
-                <circle cx="0.7" cy="1.1" r="0.15" fill="#a3c168" />
-                <circle cx="3.0" cy="3.0" r="0.16" fill="#689434" />
+                <rect width="1" height="1" fill="#6f9c3a" />
+                <image
+                  href={TERRAIN_TEX["Bermuda"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
               </pattern>
-              {/* Clover: deeper green with three-leaf clover speckle */}
               <pattern
                 id="cloverTex"
-                width="4"
-                height="4"
+                width="1"
+                height="1"
                 patternUnits="userSpaceOnUse"
               >
-                <rect width="4" height="4" fill="#2e6b2a" />
-                <circle cx="0.7" cy="0.9" r="0.22" fill="#245420" />
-                <circle cx="2.9" cy="2.2" r="0.26" fill="#245420" />
-                <circle cx="1.8" cy="3.4" r="0.2" fill="#3a7d33" />
-                <circle cx="3.5" cy="0.5" r="0.18" fill="#245420" />
-                <g fill="#47913c">
-                  <circle cx="1.35" cy="1.55" r="0.17" />
-                  <circle cx="1.62" cy="1.72" r="0.17" />
-                  <circle cx="1.22" cy="1.85" r="0.17" />
-                </g>
-                <g fill="#57a047">
-                  <circle cx="3.15" cy="3.3" r="0.15" />
-                  <circle cx="3.4" cy="3.45" r="0.15" />
-                  <circle cx="3.03" cy="3.58" r="0.15" />
-                </g>
-                <g fill="#3f8a36">
-                  <circle cx="0.45" cy="2.9" r="0.14" />
-                  <circle cx="0.68" cy="3.03" r="0.14" />
-                  <circle cx="0.35" cy="3.15" r="0.14" />
-                </g>
-                <circle cx="2.2" cy="0.8" r="0.13" fill="#57a047" />
-                <circle cx="0.9" cy="2.1" r="0.12" fill="#3a7d33" />
+                <rect width="1" height="1" fill="#2e6b2a" />
+                <image
+                  href={TERRAIN_TEX["Clover"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
               </pattern>
-              {/* Sand: pale tan, smooth with fine grain */}
               <pattern
                 id="sandTex"
-                width="3"
-                height="3"
+                width="1"
+                height="1"
                 patternUnits="userSpaceOnUse"
               >
-                <rect width="3" height="3" fill="#d9c08d" />
-                <circle cx="0.5" cy="0.7" r="0.07" fill="#cdb586" />
-                <circle cx="1.4" cy="0.3" r="0.06" fill="#eedcae" />
-                <circle cx="2.3" cy="1.1" r="0.07" fill="#d3ba8a" />
-                <circle cx="0.9" cy="1.8" r="0.06" fill="#cdb586" />
-                <circle cx="2.7" cy="2.4" r="0.07" fill="#eedcae" />
-                <circle cx="1.8" cy="2.7" r="0.06" fill="#c9ae7c" />
-                <circle cx="0.3" cy="2.6" r="0.05" fill="#d3ba8a" />
-                <circle cx="2.0" cy="1.9" r="0.05" fill="#cdb586" />
-                <circle cx="1.1" cy="1.1" r="0.05" fill="#e6d29e" />
-                <circle cx="2.9" cy="0.4" r="0.06" fill="#c9ae7c" />
+                <rect width="1" height="1" fill="#d9c08d" />
+                <image
+                  href={TERRAIN_TEX["Sand"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
               </pattern>
-              {/* Gravel: gray with coarse stone speckle */}
               <pattern
                 id="gravelTex"
-                width="3.6"
-                height="3.6"
+                width="1"
+                height="1"
                 patternUnits="userSpaceOnUse"
               >
-                <rect width="3.6" height="3.6" fill="#83837f" />
-                <ellipse cx="0.7" cy="0.8" rx="0.3" ry="0.22" fill="#6f6f6a" />
-                <ellipse cx="1.9" cy="0.5" rx="0.26" ry="0.2" fill="#989892" />
-                <ellipse cx="3.0" cy="1.2" rx="0.32" ry="0.24" fill="#5f5f5a" />
-                <ellipse cx="1.2" cy="1.9" rx="0.28" ry="0.21" fill="#a6a6a0" />
-                <ellipse cx="2.6" cy="2.5" rx="0.3" ry="0.23" fill="#76766f" />
-                <ellipse cx="0.5" cy="3.0" rx="0.26" ry="0.2" fill="#989892" />
-                <ellipse cx="1.8" cy="3.2" rx="0.24" ry="0.18" fill="#6f6f6a" />
-                <ellipse cx="3.3" cy="3.3" rx="0.25" ry="0.19" fill="#a6a6a0" />
-                <circle cx="2.2" cy="1.6" r="0.13" fill="#5f5f5a" />
-                <circle cx="0.9" cy="2.6" r="0.11" fill="#76766f" />
+                <rect width="1" height="1" fill="#8a8a86" />
+                <image
+                  href={TERRAIN_TEX["Gravel"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
               </pattern>
-              {/* Pine bark: dark brown with chunky bark shards */}
               <pattern
                 id="pineBarkTex"
-                width="4.6"
-                height="4.6"
+                width="1"
+                height="1"
                 patternUnits="userSpaceOnUse"
               >
-                <rect width="4.6" height="4.6" fill="#452a18" />
-                <g>
-                  <rect x="0.3" y="0.5" width="1.1" height="0.34" rx="0.08" fill="#5a3a20" transform="rotate(18 0.85 0.67)" />
-                  <rect x="2.2" y="0.3" width="0.95" height="0.3" rx="0.08" fill="#38220f" transform="rotate(-12 2.67 0.45)" />
-                  <rect x="3.4" y="1.1" width="1.05" height="0.32" rx="0.08" fill="#6b4426" transform="rotate(28 3.92 1.26)" />
-                  <rect x="1.1" y="1.7" width="1.15" height="0.36" rx="0.08" fill="#2e1a0c" transform="rotate(-20 1.67 1.88)" />
-                  <rect x="2.9" y="2.4" width="1.0" height="0.3" rx="0.08" fill="#5a3a20" transform="rotate(10 3.4 2.55)" />
-                  <rect x="0.4" y="3.0" width="1.05" height="0.33" rx="0.08" fill="#6b4426" transform="rotate(-26 0.92 3.16)" />
-                  <rect x="1.9" y="3.7" width="1.1" height="0.32" rx="0.08" fill="#38220f" transform="rotate(16 2.45 3.86)" />
-                  <rect x="3.6" y="3.9" width="0.9" height="0.3" rx="0.08" fill="#2e1a0c" transform="rotate(-14 4.05 4.05)" />
-                  <rect x="0.9" y="4.2" width="0.8" height="0.26" rx="0.07" fill="#5a3a20" transform="rotate(22 1.3 4.33)" />
-                </g>
+                <rect width="1" height="1" fill="#452a18" />
+                <image
+                  href={TERRAIN_TEX["Pine Bark"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
+              </pattern>
+              <pattern
+                id="blackMulchTex"
+                width="1"
+                height="1"
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width="1" height="1" fill="#201913" />
+                <image
+                  href={TERRAIN_TEX["Black Mulch"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
+              </pattern>
+              <pattern
+                id="brownMulchTex"
+                width="1"
+                height="1"
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width="1" height="1" fill="#6e4a2a" />
+                <image
+                  href={TERRAIN_TEX["Brown Mulch"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
               </pattern>
               <clipPath id="lotClip">
                 <polygon points={LOT_POINTS} />
