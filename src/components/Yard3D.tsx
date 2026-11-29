@@ -38,7 +38,14 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { plantByType, type PlantDef } from "./plants";
+import {
+  plantByType,
+  brickRingCount,
+  BRICK_RING_WALL,
+  BRICK_RING_HEIGHT,
+  BRICK_RING_MULCH_TOP,
+  type PlantDef,
+} from "./plants";
 import {
   CONCRETE_TEX,
   SUNSET_TEX,
@@ -802,15 +809,52 @@ function buildArchTrellis(): THREE.Group {
   return g;
 }
 
-/** The Brick Ring composed from its real pieces, in local feet:
-    28 standard bricks laid flat in a circle — 6' outside diameter,
-    one brick width (~3-5/8") of wall, 2.25" tall. */
-function buildBrickRing(): THREE.Group {
+const ringMulchMatCache = new Map<string, THREE.Material[]>();
+/** Materials for a Brick Ring's raised mulch interior: the Black
+    Mulch painting on top (tiled at the terrain's own world scale —
+    one painting per 4 ft, like the painted mulch tiles), dark mulch
+    on the side and underside. CylinderGeometry material order:
+    side, top cap, bottom cap. The repeat is rounded to quarter
+    steps so the cache stays small across the whole-brick sizes. */
+function ringMulchMats(rIn: number): THREE.Material[] {
+  const ft = TERRAIN_FT_BY_KEY.blackMulch ?? TERRAIN_FT_DEFAULT;
+  const rep = Math.max(0.25, Math.round(((2 * rIn) / ft) * 4) / 4);
+  const key = `${rep}`;
+  let mats = ringMulchMatCache.get(key);
+  if (!mats) {
+    ensureTerrainTextures();
+    const base = terrainTexture("blackMulch");
+    let top: THREE.Material;
+    if (base) {
+      const tex = base.clone();
+      tex.repeat.set(rep, rep);
+      tex.needsUpdate = true;
+      texRegistry.add(tex);
+      top = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
+    } else {
+      top = mat(TERRAIN_BASE.blackMulch!, 1);
+    }
+    const side = mat("#14100b", 1);
+    mats = [side, top, side];
+    ringMulchMatCache.set(key, mats);
+  }
+  return mats;
+}
+
+/** The Brick Ring composed from its real pieces, in local feet, at
+    the placement's stored diameter (6' default): whole standard
+    bricks laid flat in a circle — one brick width of wall, 2.25"
+    tall — around a black-mulch interior RAISED to 1.75", just under
+    the brick top, carried on a solid cylinder from the ground up so
+    the terrain underneath can never show through the ring. The
+    brick count follows the diameter at the fixed pitch (see
+    plants.tsx): bigger rings get more bricks, never bigger ones. */
+function buildBrickRing(diameter: number): THREE.Group {
   const g = new THREE.Group();
-  const n = 28;
-  const h = 2.25 / 12;
-  const wall = 3.625 / 12;
-  const rMid = 3 - wall / 2;
+  const n = brickRingCount(diameter);
+  const h = BRICK_RING_HEIGHT;
+  const wall = BRICK_RING_WALL;
+  const rMid = diameter / 2 - wall / 2;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
     const brick = mesh(
@@ -823,6 +867,17 @@ function buildBrickRing(): THREE.Group {
     brick.rotation.y = Math.PI / 2 - a;
     g.add(brick);
   }
+  // Raised mulch interior: a solid cylinder from the ground to the
+  // mulch surface at 1.75", its radius meeting the bricks' inner
+  // faces exactly.
+  const rIn = diameter / 2 - wall;
+  const mulch = new THREE.Mesh(
+    new THREE.CylinderGeometry(rIn, rIn, BRICK_RING_MULCH_TOP, 40),
+    ringMulchMats(rIn),
+  );
+  mulch.position.set(0, BRICK_RING_MULCH_TOP / 2, 0);
+  mulch.receiveShadow = true;
+  g.add(mulch);
   return g;
 }
 
@@ -1213,7 +1268,9 @@ function buildPlant(
       break;
     }
     case "brickRing": {
-      g.add(buildBrickRing());
+      // The placement's stored diameter rules (its w); the def's 6'
+      // is only the fallback for a never-resized ring.
+      g.add(buildBrickRing(pw ?? def.diameter));
       break;
     }
     case "lightPole": {

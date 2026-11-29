@@ -14,6 +14,9 @@ import {
   PlantGlyph,
   PlantIcon,
   plantByType,
+  brickRingCount,
+  snapBrickRingDiameter,
+  BRICK_RING_WALL,
   type PlantDef,
 } from "./plants";
 import { Yard3D } from "./Yard3D";
@@ -469,6 +472,69 @@ function bedCornersInLot(
 }
 
 // ---------------------------------------------------------------------------
+// The Brick Ring's resize geometry — the radial counterpart of the
+// bed's edge resize above. A press on a FOCUSED ring within
+// RING_EDGE_ZONE of its circumference grabs the ring's edge; the
+// drag is computed entirely from the ring's state at drag start plus
+// the pointer: the point of the circumference OPPOSITE the grab
+// point is the anchor and never moves, the dragged edge follows the
+// pointer's travel along the grab ray, and the diameter snaps to
+// whole bricks (see snapBrickRingDiameter in plants.tsx — a bigger
+// ring gets MORE bricks at the fixed pitch, never bigger bricks),
+// so the center shifts along the grab ray by half the size change.
+// The stored rotation plays no part: a circle has no orientation.
+// ---------------------------------------------------------------------------
+
+/** How close (feet) a press on a FOCUSED ring must land to its
+    circumference for the press to resize instead of moving it. */
+const RING_EDGE_ZONE = 0.35;
+
+interface RingStart {
+  x: number;
+  y: number;
+  rot: number;
+  diameter: number;
+}
+
+/** The ring geometry while its edge is dragged to the world point
+    (wx, wy): diameter snapped to whole bricks, the circumference
+    point opposite the grab (start center − dir · start radius)
+    anchored in place. (dirX, dirY) is the unit vector from the
+    ring's center to the grab point, captured at drag start. */
+function ringResizeGeometry(
+  start: RingStart,
+  dirX: number,
+  dirY: number,
+  wx: number,
+  wy: number,
+): { x: number; y: number; diameter: number } {
+  const ax = start.x - dirX * (start.diameter / 2);
+  const ay = start.y - dirY * (start.diameter / 2);
+  const raw = (wx - ax) * dirX + (wy - ay) * dirY;
+  const diameter = snapBrickRingDiameter(raw);
+  return {
+    x: ax + dirX * (diameter / 2),
+    y: ay + dirY * (diameter / 2),
+    diameter,
+  };
+}
+
+/** True when the whole ring sits inside the parcel — the center and
+    a sampling of circumference points all in the lot. A resize
+    stops at the last geometry for which this holds, exactly like
+    the bed's corner test. */
+function ringInLot(g: { x: number; y: number; diameter: number }): boolean {
+  if (!inLot(g.x, g.y)) return false;
+  const r = g.diameter / 2;
+  const SAMPLES = 24;
+  for (let i = 0; i < SAMPLES; i++) {
+    const a = (i / SAMPLES) * Math.PI * 2;
+    if (!inLot(g.x + r * Math.cos(a), g.y + r * Math.sin(a))) return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Paintable ground terrain. Dirt is the default ground and is never
 // stored — painting dirt erases a tile back to it. Every terrain's SVG
 // pattern (defined in the canvas <defs>) is filled with its watercolor
@@ -665,8 +731,9 @@ interface Transform {
   x: number;
   y: number;
   rot: number;
-  /** In-flight footprint override (a Raised Bed mid-resize); absent
-      everywhere else — the placement row's w / d (or the def's) rule. */
+  /** In-flight footprint override (a Raised Bed or Brick Ring
+      mid-resize); absent everywhere else — the placement row's
+      w / d (or the def's) rule. */
   w?: number;
   d?: number;
 }
@@ -807,6 +874,31 @@ type OneGesture =
           corners would leave the parcel is refused, so the drag
           stops here instead of following the pointer out of the lot. */
       cur: { x: number; y: number; w: number; d: number };
+      /** Press start in client px — only used to cancel the pending
+          press-and-hold once the finger has clearly travelled. */
+      startX: number;
+      startY: number;
+      moved: boolean;
+      /** Set once a press-and-hold fires: the press becomes a
+          highlight / ungroup toggle instead of a resize. */
+      held: boolean;
+    }
+  | {
+      kind: "ringResize";
+      id: number;
+      plantId: number;
+      /** The ring's state at drag start. Every move recomputes the
+          geometry from this plus the pointer, so the anchored
+          circumference point cannot drift. */
+      start: RingStart;
+      /** Unit vector from the ring's center to the grab point at
+          drag start — the ray the dragged edge travels along. */
+      dirX: number;
+      dirY: number;
+      /** The current geometry — also the LAST VALID one: a move
+          whose ring would leave the parcel is refused, so the drag
+          stops here instead of following the pointer out of the lot. */
+      cur: { x: number; y: number; diameter: number };
       /** Press start in client px — only used to cancel the pending
           press-and-hold once the finger has clearly travelled. */
       startX: number;
@@ -1064,22 +1156,28 @@ function ArchTrellisArt({
 
 /**
  * The Brick Ring drawn in plan, in local feet centered on the
- * placement: ~28 individual bricks as annular segments with radial
- * mortar joints, 6' outside diameter, ~4" wall. The interior is
- * left empty — the yard shows through.
+ * placement, at the placement's CURRENT diameter (its stored w, or
+ * the def's 6' default): the whole-brick count for that diameter as
+ * annular segments with radial mortar joints, around a RAISED
+ * black-mulch interior — the mulch disc is filled with the Black
+ * Mulch terrain painting so the yard beneath never shows through
+ * the ring. Brick size is fixed (see plants.tsx): a bigger ring
+ * simply has more segments.
  */
 function BrickRingArt({
   brickFill,
   brickRing,
   sel,
+  diameter,
 }: {
   brickFill: string;
   brickRing: string;
   sel: boolean;
+  diameter: number;
 }) {
-  const R = 3; // outer radius, feet (6' diameter)
-  const rIn = R - 4 / 12; // wall is one brick width (~4")
-  const n = 28;
+  const R = diameter / 2; // outer radius, feet
+  const rIn = R - BRICK_RING_WALL; // wall is one brick width
+  const n = brickRingCount(diameter);
   const step = (Math.PI * 2) / n;
   const gap = 0.014; // radial mortar joint, radians (~3/8" at the wall)
   const pt = (r: number, a: number) =>
@@ -1098,7 +1196,21 @@ function BrickRingArt({
       />,
     );
   }
-  return <>{bricks}</>;
+  return (
+    <>
+      {/* Invisible fat hit area, inflated by the edge-grab zone: a
+          press just outside the ring still lands on it, so its edge
+          can be grabbed to resize (the Raised Bed's hit rect does
+          the same). The filled interior below makes the whole disc
+          pressable, so an interior press can focus / move the ring. */}
+      <circle r={R + RING_EDGE_ZONE} fill="transparent" />
+      {/* Raised black-mulch interior, drawn slightly UNDER the
+          bricks' inner edge so no hairline of yard can show between
+          the mulch and the wall. */}
+      <circle r={rIn + 0.03} fill="url(#blackMulchTex)" />
+      {bricks}
+    </>
+  );
 }
 
 export default function Planner({ email }: { email: string }) {
@@ -2038,6 +2150,11 @@ export default function Planner({ email }: { email: string }) {
       // the live override — so dropping the override reverts the bed
       // to its exact start size and position.
       setLive({});
+    } else if (g.kind === "ringResize") {
+      // Same as the bed resize: the ring's in-flight size lives
+      // entirely in the live override, so dropping it reverts the
+      // ring to its exact start size and position.
+      setLive({});
     } else if (g.kind === "plant") {
       if (dragRafRef.current != null) {
         cancelAnimationFrame(dragRafRef.current);
@@ -2193,6 +2310,56 @@ export default function Planner({ email }: { email: string }) {
             // bed — or pulls it out of its group — exactly as on any
             // other focused component's press; the resize is given up
             // (the live override drops, the bed sits at its start).
+            clearHoldTimer();
+            holdTimerRef.current = setTimeout(() => {
+              holdTimerRef.current = null;
+              if (sessionRef.current.one === g && !g.moved) {
+                g.held = true;
+                setLive({});
+                holdToggle(plantId);
+              }
+            }, 350);
+            return;
+          }
+        }
+        if (pDef.composite === "brickRing") {
+          // A press on a focused Brick Ring within RING_EDGE_ZONE of
+          // its circumference RESIZES it (the circumference point
+          // opposite the grab anchored, the diameter snapping to
+          // whole bricks); a press in its interior falls through to
+          // the move below. The ring's current diameter is its live
+          // transform's w, else the placement's stored w, else the
+          // def's default.
+          const t = liveOf(p);
+          const dia = t.w ?? p.w ?? pDef.diameter;
+          const distC = Math.hypot(world[0] - t.x, world[1] - t.y);
+          if (Math.abs(distC - dia / 2) <= RING_EDGE_ZONE && distC > 0) {
+            const start: RingStart = {
+              x: t.x,
+              y: t.y,
+              rot: t.rot,
+              diameter: dia,
+            };
+            const g: OneGesture = {
+              kind: "ringResize",
+              id: e.pointerId,
+              plantId,
+              start,
+              dirX: (world[0] - t.x) / distC,
+              dirY: (world[1] - t.y) / distC,
+              cur: { x: t.x, y: t.y, diameter: dia },
+              startX: e.clientX,
+              startY: e.clientY,
+              moved: false,
+              held: false,
+            };
+            s.one = g;
+            s.mode = "one";
+            // Press-and-hold (~350ms, without moving) highlights the
+            // ring — or pulls it out of its group — exactly as on
+            // any other focused component's press; the resize is
+            // given up (the live override drops, the ring sits at
+            // its start size).
             clearHoldTimer();
             holdTimerRef.current = setTimeout(() => {
               holdTimerRef.current = null;
@@ -2445,6 +2612,46 @@ export default function Planner({ email }: { email: string }) {
       }
       // Focus is untouched here: the resized bed IS the focused one,
       // and its focus persists after the resize ends.
+    } else if (g.kind === "ringResize") {
+      if (g.held) {
+        // The press was a hold (highlight / ungroup toggle) — no
+        // resize; the ring sits exactly at its start size (the live
+        // override was already dropped when the hold fired).
+        setLive({});
+      } else {
+        // The finished geometry is handed to React state in a single
+        // render and saved to the server exactly once — the only
+        // save of the whole drag, through the same mutation a bed
+        // resize uses (center + w / d in one PATCH; the ring's
+        // diameter is stored in both w and d). A drag that ends
+        // where it started saves nothing.
+        const changed =
+          g.cur.diameter !== g.start.diameter ||
+          g.cur.x !== g.start.x ||
+          g.cur.y !== g.start.y;
+        if (changed) {
+          setLive({
+            [g.plantId]: {
+              x: g.cur.x,
+              y: g.cur.y,
+              rot: g.start.rot,
+              w: g.cur.diameter,
+              d: g.cur.diameter,
+            },
+          });
+          resizeMutation.mutate({
+            id: g.plantId,
+            x: g.cur.x,
+            y: g.cur.y,
+            w: g.cur.diameter,
+            d: g.cur.diameter,
+          });
+        } else {
+          setLive({});
+        }
+      }
+      // Focus is untouched here: the resized ring IS the focused
+      // one, and its focus persists after the resize ends.
     } else if (g.kind === "plant") {
       if (dragRafRef.current != null) {
         cancelAnimationFrame(dragRafRef.current);
@@ -2787,6 +2994,46 @@ export default function Planner({ email }: { email: string }) {
           rot: g.start.rot,
           w: g.cur.w,
           d: g.cur.d,
+        },
+      });
+      return;
+    }
+    if (g.kind === "ringResize") {
+      // A ring edge drag: the dragged circumference point follows
+      // the pointer along the grab ray — no rotation is reachable
+      // from here. A held press (highlight toggle) ignores moves,
+      // exactly like a held drag.
+      if (g.held) return;
+      // Real finger travel cancels the pending press-and-hold.
+      if (
+        !g.moved &&
+        Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > 6
+      ) {
+        g.moved = true;
+        clearHoldTimer();
+      }
+      const world = screenToWorld(e.clientX, e.clientY);
+      if (!world) return;
+      // The geometry is recomputed from the drag START plus the
+      // pointer, snapped to whole bricks with the opposite
+      // circumference point anchored. A result whose ring would
+      // leave the parcel is refused: the drag stops at the last
+      // valid size instead of following the pointer out of the lot.
+      const next = ringResizeGeometry(
+        g.start,
+        g.dirX,
+        g.dirY,
+        world[0],
+        world[1],
+      );
+      if (ringInLot(next)) g.cur = next;
+      setLive({
+        [g.plantId]: {
+          x: g.cur.x,
+          y: g.cur.y,
+          rot: g.start.rot,
+          w: g.cur.diameter,
+          d: g.cur.diameter,
         },
       });
       return;
@@ -3780,7 +4027,13 @@ export default function Planner({ email }: { email: string }) {
                         />
                       ) : (
                         <circle
-                          r={def.diameter / 2 + 0.45}
+                          r={
+                            (def.composite === "brickRing"
+                              ? (t.w ?? p.w ?? def.diameter)
+                              : def.diameter) /
+                              2 +
+                            0.45
+                          }
                           fill="none"
                           stroke="#ff5a3c"
                           strokeWidth={0.22}
@@ -3867,6 +4120,7 @@ export default function Planner({ email }: { email: string }) {
                           brickFill={fill}
                           brickRing={ring}
                           sel={isSel || inSelGroup}
+                          diameter={t.w ?? p.w ?? def.diameter}
                         />
                       ) : (
                         <>

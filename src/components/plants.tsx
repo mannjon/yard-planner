@@ -105,6 +105,59 @@ export interface PlantDef {
   model?: string;
 }
 
+// ---------------------------------------------------------------------------
+// Brick Ring geometry — shared by the Top view (Planner) and the 3D
+// view (Yard3D) so both always build the same ring from the same
+// stored diameter. The ring is one course of standard bricks laid
+// flat: the wall is one brick width, the course is one brick tall,
+// and the interior is black mulch RAISED to just under the brick
+// top (a ½″ reveal, like soil in a raised bed) so the ground under
+// the ring never shows through it.
+//
+// A ring RESIZES BY ADDING BRICKS, never by stretching them: the
+// tangential brick pitch is fixed at the value the original 6′ ring
+// shipped with (its circumference ÷ its 28 bricks), so a diameter D
+// holds round(π·D / pitch) bricks and every reachable diameter is
+// exactly N·pitch/π for a whole brick count N. A placement stores
+// its diameter in its w (d = w); null w is the default 6′ / 28.
+// ---------------------------------------------------------------------------
+
+/** Wall thickness: one standard brick width (3-5/8″), feet. */
+export const BRICK_RING_WALL = 3.625 / 12;
+/** Course height: one standard brick laid flat (2.25″), feet. */
+export const BRICK_RING_HEIGHT = 2.25 / 12;
+/** Interior mulch surface height: 1.75″, feet — ½″ below the top of
+    the bricks (BRICK_RING_HEIGHT − this = 0.5″ of reveal). */
+export const BRICK_RING_MULCH_TOP = 1.75 / 12;
+/** Fixed tangential brick pitch, feet: the 6′ ring's circumference
+    divided by its 28 bricks (≈ 0.673 ft). Never changes with size. */
+export const BRICK_PITCH = (Math.PI * 6) / 28;
+/** Default ring diameter (the def's footprint), feet. */
+export const BRICK_RING_DEFAULT_D = 6;
+/** Smallest / largest ring diameter a resize can reach, feet. */
+export const BRICK_RING_MIN_D = 3;
+export const BRICK_RING_MAX_D = 12;
+
+/** Whole bricks in a ring of the given diameter at the fixed pitch. */
+export function brickRingCount(diameter: number): number {
+  return Math.round((Math.PI * diameter) / BRICK_PITCH);
+}
+
+/** The exact diameter of a ring of `count` whole bricks. */
+export function brickRingDiameter(count: number): number {
+  return (count * BRICK_PITCH) / Math.PI;
+}
+
+/** Snap a raw dragged diameter to the nearest whole-brick diameter,
+    clamped to the [BRICK_RING_MIN_D, BRICK_RING_MAX_D] range (in
+    brick counts, so the result is always an exact N-brick size). */
+export function snapBrickRingDiameter(raw: number): number {
+  const min = brickRingCount(BRICK_RING_MIN_D);
+  const max = brickRingCount(BRICK_RING_MAX_D);
+  const n = Math.min(max, Math.max(min, brickRingCount(raw)));
+  return brickRingDiameter(n);
+}
+
 export const PLANTS: PlantDef[] = [
   { type: "Shade Tree", diameter: 15, icon: "shadeTree" },
   { type: "Fruit Tree", diameter: 12, icon: "fruitTree" },
@@ -278,8 +331,12 @@ export const PLANTS: PlantDef[] = [
   // One-course ring of standard bricks around a tree (added
   // 2026-11-28 at Jonathan's request, from his photo): 6' outside
   // diameter, ~4" wall (one brick width), 2.25" tall (one brick laid
-  // flat). The component is the ring itself — the interior stays
-  // open so the yard shows through.
+  // flat). The interior is black mulch RAISED to 1.75" — just under
+  // the brick top — so the ground beneath never shows through the
+  // ring (geometry in the BRICK_RING block above). A FOCUSED ring
+  // resizes by dragging its edge; the diameter snaps to whole
+  // bricks (more bricks, never bigger bricks) and is stored in the
+  // placement's w / d; this def's diameter is only the default.
   {
     type: "Brick Ring",
     diameter: 6,
