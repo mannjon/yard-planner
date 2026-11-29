@@ -20,6 +20,7 @@ https://polyhaven.com
 - ph-leipoldtia-crop.glb
 - ph-shrub-04-crop.glb
 - ph-othonna.glb
+- ph-othonna-single.glb (single-stem crop of the same scan)
 - ph-anthurium-crop.glb
 - ph-celandine-crop.glb
 - ph-nettle-crop.glb
@@ -33,6 +34,10 @@ https://polyhaven.com
 
 - grab3d-corn-mature.glb
 - grab3d-barrel-cactus.glb
+- grab3d-rose.glb
+- grab3d-hydrangea.glb
+- grab3d-lavender-bush.glb
+- grab3d-poinsettia.glb
 
 ## Vinish.dev — CC BY 4.0
 

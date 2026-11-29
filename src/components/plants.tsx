@@ -213,6 +213,7 @@ export const PLANTS: PlantDef[] = [
   { type: "Croton", diameter: 3, icon: "shrub" },
   { type: "Potted Cacti", diameter: 2, icon: "cactus" },
   { type: "Aloe", diameter: 2, icon: "aloe" },
+  { type: "Poinsettia", diameter: 1.5, icon: "flower", h: 1.75 },
   { type: "Fern", diameter: 2, icon: "fern" },
   // Roses from the Front Vegetable Garden Rose Plan (added 2026-11-28
   // at Jonathan's request). Diameter is the midpoint of the plan's
@@ -379,7 +380,7 @@ export const PLANTS: PlantDef[] = [
   },
 ];
 
-// 3D model assignment (eleventh pass, 2026-11-29): every plant
+// 3D model assignment (twelfth pass, 2026-11-29): every plant
 // kind renders in the 3D view from a real GLB model — see
 // Yard3D.tsx. Sources: Poly Haven photogrammetry scans (CC0),
 // Grab3D (CC0), Vinish.dev (CC BY 4.0 — see CREDITS.md) and the
@@ -388,23 +389,27 @@ export const PLANTS: PlantDef[] = [
 // library models were rejected as stylized lollipops and are out
 // of the mapping entirely. Fruit trees rotate across six distinct
 // scanned forms (MODEL_BY_TYPE below) so the 17 varieties don't
-// all read as the same tree. Roses share their class's model — a
-// flowering periwinkle scan stands in for the bush/climber
-// classes, because no true rose bush model exists as a free
-// download anywhere. Hardscape defs get no key: Yard3D builds
-// those procedurally.
+// all read as the same tree. Roses share their class's model:
+// the bush/climber classes use the Grab3D rose Jonathan picked
+// from the rendered candidate sheet (the periwinkle scan read
+// as sickly); groundcover roses keep the leipoldtia mat and
+// tree roses the quiver tree. The same review swapped the
+// shade tree to the fuller jacaranda scan, flowering shrubs
+// to the Grab3D hydrangea, the herb to the Grab3D lavender,
+// and added the Poinsettia pot. Hardscape defs get no key:
+// Yard3D builds those procedurally.
 const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
-  shadeTree: "ph-island-tree-01",
+  shadeTree: "ph-jacaranda-tree",
   fruitTree: "ph-island-tree-02",
   grapeVine: "oga-grape-vine",
-  berryBush: "ph-othonna",
+  berryBush: "ph-othonna-single",
   shrub: "ph-shrub-04-crop",
-  roseHybridTea: "ph-periwinkle",
-  roseFloribunda: "ph-periwinkle",
-  roseGrandiflora: "ph-periwinkle",
-  roseShrub: "ph-periwinkle",
+  roseHybridTea: "grab3d-rose",
+  roseFloribunda: "grab3d-rose",
+  roseGrandiflora: "grab3d-rose",
+  roseShrub: "grab3d-rose",
   roseGroundcover: "ph-leipoldtia-crop",
-  roseClimber: "ph-periwinkle",
+  roseClimber: "grab3d-rose",
   roseTree: "ph-quiver-tree-02",
   squash: "ph-anthurium-crop",
   cucumber: "ph-anthurium-crop",
@@ -413,8 +418,8 @@ const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
   corn: "grab3d-corn-mature",
   sunflower: "vinish-sunflower",
   flower: "ph-celandine-crop",
-  herb: "ph-nettle-crop",
-  bloomShrub: "ph-periwinkle",
+  herb: "grab3d-lavender-bush",
+  bloomShrub: "grab3d-hydrangea",
   grass: "ph-grass-medium-01",
   evergreen: "vinish-pine-tree",
   palm: "vinish-fan-palm",
@@ -423,6 +428,7 @@ const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
   fern: "vinish-fern",
 };
 const MODEL_BY_TYPE: Record<string, string> = {
+  Poinsettia: "grab3d-poinsettia",
   "Pink Muhly Grass": "ph-grass-medium-02-crop",
   "Podocarpus — Roman Candle": "vinish-italian-cypress",
   "Tree Form Gardenia": "ph-quiver-tree-02",
@@ -582,7 +588,7 @@ const CATEGORY_TYPES: { name: string; types: string[] }[] = [
   },
   {
     name: "Pots",
-    types: ["Potted Cacti", "Aloe"],
+    types: ["Potted Cacti", "Aloe", "Poinsettia"],
   },
   {
     name: "Hardscape",

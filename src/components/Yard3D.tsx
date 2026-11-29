@@ -1045,6 +1045,8 @@ const MODEL_SINK: Record<string, number> = {
   "vinish-tomato-plant": 0.12,
   "grab3d-corn-mature": 0.1,
   "grab3d-barrel-cactus": 0.08,
+  "grab3d-rose": 0.08,
+  "grab3d-hydrangea": 0.08,
   "ph-island-tree-01": 0.05,
   "ph-island-tree-02": 0.05,
 };
