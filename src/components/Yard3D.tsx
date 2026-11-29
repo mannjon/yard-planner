@@ -522,59 +522,6 @@ function mesh(
   return m;
 }
 
-/** Rounded foliage mass (low-poly sphere), squashed vertically. */
-function canopy(
-  r: number,
-  color: string,
-  x = 0,
-  y = 0,
-  z = 0,
-  squash = 0.78,
-): THREE.Mesh {
-  const m = mesh(new THREE.IcosahedronGeometry(r, 1), color, x, y, z);
-  m.scale.y = squash;
-  return m;
-}
-
-function trunk(h: number, rTop = 0.24, rBottom = 0.38): THREE.Mesh {
-  return mesh(
-    new THREE.CylinderGeometry(rTop, rBottom, h, 7),
-    "#6b4a2f",
-    0,
-    h / 2,
-    0,
-  );
-}
-
-/** Small fruit/flower dots scattered on a bush or tree canopy. */
-function dots(
-  group: THREE.Group,
-  cx: number,
-  cy: number,
-  cz: number,
-  r: number,
-  color: string,
-  size: number,
-  count: number,
-  seed: number,
-) {
-  const rand = mulberry32(seed);
-  for (let i = 0; i < count; i++) {
-    const theta = rand() * Math.PI * 2;
-    const phi = Math.acos(2 * rand() - 1);
-    const rr = r * (0.82 + rand() * 0.2);
-    const d = mesh(
-      new THREE.SphereGeometry(size, 6, 5),
-      color,
-      cx + rr * Math.sin(phi) * Math.cos(theta),
-      cy + rr * Math.cos(phi) * 0.78,
-      cz + rr * Math.sin(phi) * Math.sin(theta),
-    );
-    d.castShadow = false;
-    group.add(d);
-  }
-}
-
 // --- board & paver surfaces --------------------------------------------------
 // Sixth pass (2026-11-28): the boards and pavers wear paintings too
 // — pressure-treated pine (WOOD_TEX, its grain pre-rotated to run
@@ -970,62 +917,48 @@ function buildWire(w: WireLike): THREE.Group {
   return g;
 }
 
-// --- watercolor-textured smooth foliage ------------------------------------
-// Fourth pass (2026-11-28): Jonathan rejected flat-shaded low-poly
-// three times — "I want the 3D to ideally resemble the same style
-// as Shokudex but 3D." The Shokudex style is watercolor + ink
-// botanical illustration, so the method changed completely: SMOOTH
-// geometry wearing the watercolor paintings as textures
-// (src/lib/textures.ts). Canopy volumes are spheres displaced by
-// smooth low-frequency lumps only (no per-vertex jitter, no flat
-// shading), skinned with the foliage painting at 2x2 repeat so the
-// painted leaves land at real leaf scale (~0.2 ft); blooms are
-// smooth squashed spheres skinned with the rose painting, tinted
-// with each variety's own bloom color. Canopy volumes, underside
-// heights, bloom sizes/counts and the brown canes are unchanged
-// from the third pass — only the surface treatment changed.
+// --- plant system: silhouette-first rebuild ----------------------------------
+// Ninth pass (2026-11-29): Jonathan, on the eighth-pass plants:
+// "try again with the plant renderings. Don't patch - start over
+// they are all horrible." The eighth pass hung ONE smooth painted
+// ball on a straight trunk or a fan of straight stick canes — the
+// lollipop look, rejected every time. That builder is DELETED
+// here, not layered over. The new architecture is silhouette
+// first, paintings second — a plant must read as a plant from its
+// shape before any texture:
 //
-// Fifth pass (2026-11-28): one more layer of fidelity, plus the
-// ground joins the style. The ground canvas and the Top view now
-// paint every terrain with its own detailed watercolor ground
-// texture (individual grass blades, clover leaves, gravel stones,
-// mulch chips — TERRAIN_TEX in src/lib/textures.ts), including two
-// new terrains, Black Mulch and Brown Mulch. The plant paintings
-// sample at maximum anisotropy; foliage repeat scales per canopy
-// so leaves land ~0.15 ft; every canopy hides a dark-green core at
-// 0.82x so gaps read as shadowed interior; blooms wear a single
-// cropped rose (ROSE_SINGLE_TEX) instead of the packed sheet. And
-// the sky is now the sunset over Jonathan's own yard (SUNSET_TEX),
-// with dusky-plum fog to match.
+// - Woody plants grow a real branching structure: a tapered trunk
+//   (or a splay of stems) of curved, tapered tubes that fork into
+//   branches ending inside the canopy.
+// - A canopy is a CLUSTER of 5-12 flattened, displaced-sphere
+//   lobes of varied size — anchored at the branch ends, filled in
+//   organically — over one dark under-canopy mass, so the outline
+//   is irregular and gaps read as shadowed interior. No single
+//   perfect sphere anywhere.
+// - Blooms are flat painted MEDALLION DISCS (CircleGeometry with
+//   the medallion painting across the disc — the rose undistorted
+//   at the centre, its leaf ring at the rim), set on lobe surfaces
+//   facing outward. Not spheres, not caps.
+// - Non-woody kinds are built from their own geometry: arching
+//   bent-cone grass blades, bent tapering fronds (palm crown,
+//   fern rosette), stacked cactus columns, an aloe spike rosette,
+//   stacked foliage-painted cones for evergreens.
 //
-// Seventh pass (2026-11-28): root-cause fixes, same style. Terrain
-// left the baked ground canvas for real textured geometry (see
-// buildTerrainTiles); the chunky ground paintings were regenerated
-// with inch-scale features; and blooms wear ROSE_BLOOM_TEX — one
-// white rose from directly above whose shadows are cool
-// gray-lavender (the old crop's warm tan shadows are what turned
-// tinted blooms into beige cinnamon rolls) — oriented so the
-// painted spiral faces out of the canopy (see placeBlooms).
-//
-// Eighth pass (2026-11-28): fidelity, decisively. Every painting
-// re-embedded at 1024² (the 512² embeds left ~170 source pixels
-// across a 1 ft zoom — giant boxes of color); terrain repeats are
-// per-type (2 ft fine, 4 ft chunky) over mirrored wrapping so no
-// seam can draw; Pine Bark repainted irregular (v3); canopy UV
-// poles turned sideways so the foliage no longer swirls into a
-// rosette on every crown, at 1.5x repeat; and blooms are painted
-// MEDALLIONS — shallow caps with planar-projected UVs wearing
-// ROSE_MEDALLION_TEX — not paintings wrapped on spheres.
+// The paintings (foliage, medallion, terrain, wood, concrete,
+// sunset) and all plant DATA are unchanged; sizes still come from
+// each def's diameter / height — this is landscape planning, so a
+// rendered plant matches its real spread. Geometries and
+// materials are cached and shared so a full yard stays light.
 
 let foliageTex: THREE.Texture | null = null;
 let medallionTex: THREE.Texture | null = null;
 const texReadyCbs: Array<() => void> = [];
 
-// Fifth pass: the paintings sample at the renderer's maximum
-// anisotropy (set from the scene effect before the first build) so
-// the ink detail stays crisp at grazing angles and deep zooms.
-// Every plant texture (the two bases and each per-canopy foliage
-// clone) registers here so the value reaches all of them.
+// The paintings sample at the renderer's maximum anisotropy (set
+// from the scene effect before the first build) so the ink detail
+// stays crisp at grazing angles and deep zooms. Every plant
+// texture (the bases and each per-canopy foliage clone) registers
+// here so the value reaches all of them.
 let plantAniso = 4;
 const plantTexRegistry = new Set<THREE.Texture>();
 
@@ -1035,12 +968,9 @@ function setPlantAnisotropy(n: number): void {
 }
 
 /**
- * Loads the two paintings once (base64 data URIs). `cb` fires when
- * a texture image arrives, so the render-on-demand loop can draw a
- * frame once the skins are on. Blooms wear ROSE_MEDALLION_TEX —
- * one white rose painted from directly above, ringed by dark
- * leaves — as a planar-projected medallion per head (eighth pass;
- * see bloomCapGeo), instead of a painting wrapped on a sphere.
+ * Loads the two plant paintings once (base64 data URIs). `cb`
+ * fires when a texture image arrives, so the render-on-demand
+ * loop can draw a frame once the skins are on.
  */
 function ensurePlantTextures(cb?: () => void): void {
   if (foliageTex) {
@@ -1063,8 +993,8 @@ function ensurePlantTextures(cb?: () => void): void {
   foliageTex.wrapT = THREE.RepeatWrapping;
   foliageTex.anisotropy = plantAniso;
   plantTexRegistry.add(foliageTex);
-  // The medallion is sampled once per cap through planar UVs in
-  // [0, 1] — clamped, never repeated.
+  // The medallion is sampled once per bloom disc, across the
+  // disc's own [0, 1] UVs — clamped, never repeated.
   medallionTex.colorSpace = THREE.SRGBColorSpace;
   medallionTex.wrapS = THREE.ClampToEdgeWrapping;
   medallionTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -1073,12 +1003,10 @@ function ensurePlantTextures(cb?: () => void): void {
 }
 
 /**
- * Foliage repeat for a canopy of radius r ft, scaled per canopy so
- * the painted leaves land at ~0.15 ft on a bush of any size (the
- * fourth pass used a flat 2x2 repeat everywhere, ~0.2 ft leaves on
- * a rose bush and far bigger on a shade tree). Eighth pass: repeat
- * raised 1.5x — leaves land ~0.10 ft, smaller and denser, so a
- * close zoom still finds ink detail instead of a few giant leaves.
+ * Foliage repeat for a canopy lobe of radius r ft, scaled per
+ * lobe so the painted leaves land at ~0.10 ft on a plant of any
+ * size — a close zoom finds ink detail instead of a few giant
+ * leaves.
  */
 function foliageRep(r: number): number {
   return Math.min(36, Math.max(3, Math.round(1.57 * r * 1.5)));
@@ -1115,357 +1043,636 @@ function foliageMat(tint: string, rep: number): THREE.MeshStandardMaterial {
   return m;
 }
 
-const roseMatCache = new Map<string, THREE.MeshStandardMaterial>();
-function roseMat(tint: string): THREE.MeshStandardMaterial {
-  let m = roseMatCache.get(tint);
+/**
+ * Bloom-disc material: the medallion painting across a flat disc,
+ * tinted with the variety's bloom color, with a tinted emissive
+ * layer under the same painting so the rose stays vivid under
+ * ACES (the medallion's petals are cool-shadowed white — no warm
+ * tan — so the tint multiplies true). Double-sided: a disc seen
+ * edge-on or from behind still shows the flower.
+ */
+const bloomDiscMatCache = new Map<string, THREE.MeshStandardMaterial>();
+function bloomDiscMat(tint: string): THREE.MeshStandardMaterial {
+  let m = bloomDiscMatCache.get(tint);
   if (!m) {
     ensurePlantTextures();
     m = new THREE.MeshStandardMaterial({
       map: medallionTex,
       color: tint,
-      // Sixth pass: a tinted emissive layer under the same painting
-      // lifts the color so the painted rose stays vivid under ACES.
-      // The medallion's petals are cool-shadowed white (no warm
-      // tan), so the tint multiplies true instead of going muddy.
       emissiveMap: medallionTex,
       emissive: tint,
       emissiveIntensity: 0.35,
       roughness: 0.9,
       metalness: 0,
-      flatShading: false,
+      side: THREE.DoubleSide,
     });
-    roseMatCache.set(tint, m);
+    bloomDiscMatCache.set(tint, m);
   }
   return m;
 }
 
-const smoothGeoCache = new Map<number, THREE.SphereGeometry>();
 /**
- * A unit sphere displaced by smooth low-frequency lumps only —
- * three broad sine products, amplitude ~9–12% of radius — giving a
- * soft organic silhouette with smooth normals. NO random jitter,
- * NO flat shading: the watercolor skin does the visual work.
- * Cached per seed; each canopy scales it to its own volume.
+ * Frond material: the foliage painting on a bent strip (the
+ * painting's leaf clusters read as leaflets along the frond),
+ * double-sided. The strip's own UVs carry the repeat, so the
+ * shared base texture is used as-is.
  */
-function smoothBlobGeo(seed: number): THREE.SphereGeometry {
-  let geo = smoothGeoCache.get(seed);
-  if (geo) return geo;
-  const rand = mulberry32(seed);
-  const ph = Array.from({ length: 6 }, () => rand() * Math.PI * 2);
-  const amp = 0.09 + rand() * 0.03;
-  geo = new THREE.SphereGeometry(1, 28, 20);
-  const pos = geo.getAttribute("position");
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i).normalize();
-    const n =
-      (Math.sin(v.x * 2.9 + ph[0]!) * Math.sin(v.y * 3.4 + ph[1]!) * 0.55 +
-        Math.sin(v.y * 2.3 + ph[2]!) * Math.sin(v.z * 3.1 + ph[3]!) * 0.45 +
-        Math.sin(v.z * 2.6 + ph[4]!) * Math.sin(v.x * 2.1 + ph[5]!) * 0.35) /
-      1.35;
-    const s = 1 + amp * n;
-    pos.setXYZ(i, v.x * s, v.y * s, v.z * s);
+const frondMatCache = new Map<string, THREE.MeshStandardMaterial>();
+function frondMat(tint: string): THREE.MeshStandardMaterial {
+  let m = frondMatCache.get(tint);
+  if (!m) {
+    ensurePlantTextures();
+    m = new THREE.MeshStandardMaterial({
+      map: foliageTex,
+      color: tint,
+      roughness: 0.95,
+      metalness: 0,
+      side: THREE.DoubleSide,
+    });
+    frondMatCache.set(tint, m);
   }
-  // Eighth pass: turn the sphere a quarter about Z so its UV poles
-  // — where the foliage painting converges into a rosette swirl —
-  // face ±X (sideways, lost in the silhouette) instead of up,
-  // where the swirl sat on every crown like a fingerprint.
+  return m;
+}
+
+const BARK_C = "#6b4a2f";
+const STEM_C = "#6f4b2c";
+const CORE_C = "#1e3a17";
+
+function v3(x: number, y: number, z: number): THREE.Vector3 {
+  return new THREE.Vector3(x, y, z);
+}
+
+// --- shared plant geometries ---------------------------------------------------
+// All cached: lobes share six displaced-sphere variants (scaled
+// per instance), discs and balls are bucketed by size, fronds by
+// rounded dimensions. Nothing per-placement is allocated twice.
+
+const lobeGeoCache = new Map<number, THREE.SphereGeometry>();
+/**
+ * One canopy lobe: a unit sphere displaced by a few sine waves
+ * along random axes (a pure function of direction, so the seam
+ * vertices displace identically), giving an irregular organic
+ * lump with smooth normals. Six seeded variants, shared by every
+ * plant. The UV poles are turned to ±X so the foliage painting
+ * never swirls into a rosette on a crown.
+ */
+function lobeGeo(variant: number): THREE.SphereGeometry {
+  const key = ((variant % 6) + 6) % 6;
+  let geo = lobeGeoCache.get(key);
+  if (geo) return geo;
+  const rand = mulberry32(9100 + key * 131);
+  const waves = Array.from({ length: 4 }, () => ({
+    ax: v3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1).normalize(),
+    f: 1.6 + rand() * 1.9,
+    p: rand() * Math.PI * 2,
+    a: 0.5 + rand() * 0.5,
+  }));
+  const aSum = waves.reduce((s, w) => s + w.a, 0);
+  geo = new THREE.SphereGeometry(1, 22, 16);
+  const pos = geo.getAttribute("position");
+  const n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    n.fromBufferAttribute(pos, i).normalize();
+    let d = 0;
+    for (const w of waves) d += w.a * Math.sin(w.f * n.dot(w.ax) + w.p);
+    const s = 1 + 0.13 * (d / aSum);
+    pos.setXYZ(i, n.x * s, n.y * s, n.z * s);
+  }
   geo.rotateZ(Math.PI / 2);
   geo.computeVertexNormals();
-  smoothGeoCache.set(seed, geo);
+  lobeGeoCache.set(key, geo);
   return geo;
 }
 
-interface Vol {
-  cx: number;
-  cy: number;
-  cz: number;
+const discGeoCache = new Map<number, THREE.CircleGeometry>();
+/** A flat disc for a bloom medallion (CircleGeometry's UVs span
+    the disc, so the painting's rose lands centred, leaf ring at
+    the rim). */
+function discGeo(size: number): THREE.CircleGeometry {
+  const key = Math.round(size * 20);
+  let geo = discGeoCache.get(key);
+  if (!geo) {
+    geo = new THREE.CircleGeometry(size / 2, 20);
+    discGeoCache.set(key, geo);
+  }
+  return geo;
+}
+
+const ballGeoCache = new Map<number, THREE.SphereGeometry>();
+/** A small plain ball (fruit), bucketed by size. */
+function ballGeo(size: number): THREE.SphereGeometry {
+  const key = Math.round(size * 20);
+  let geo = ballGeoCache.get(key);
+  if (!geo) {
+    geo = new THREE.SphereGeometry(size / 2, 10, 8);
+    ballGeoCache.set(key, geo);
+  }
+  return geo;
+}
+
+const frondGeoCache = new Map<string, THREE.BufferGeometry>();
+/**
+ * A frond: a tapering strip that grows up (+Y) and bends toward
+ * +X as it goes, the bend steepening with `droop`. Three verts
+ * per station — a raised centre ridge with the edges folded
+ * down — so it catches light like a real leaf instead of a flat
+ * card. UV v runs 2.2 repeats along the length.
+ */
+function frondGeo(
+  len: number,
+  wid: number,
+  droop: number,
+): THREE.BufferGeometry {
+  const key = `${Math.round(len * 4)}|${Math.round(wid * 8)}|${Math.round(droop * 8)}`;
+  let geo = frondGeoCache.get(key);
+  if (geo) return geo;
+  const N = 9;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  let p = new THREE.Vector3(0, 0, 0);
+  let ang = 0; // radians turned from +Y toward +X
+  const step = len / N;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    if (i > 0) {
+      ang = droop * Math.pow(t, 1.15) * 1.9;
+      const dir = v3(Math.sin(ang), Math.cos(ang), 0);
+      p = p.clone().addScaledVector(dir, step);
+    }
+    const prof = Math.pow(
+      Math.sin(Math.PI * (0.03 + 0.94 * Math.pow(t, 0.8))),
+      0.75,
+    );
+    const w = (wid / 2) * Math.max(0.02, prof);
+    const fold = w * 0.45;
+    // left edge, centre ridge, right edge (side axis = Z)
+    pos.push(p.x, p.y - fold, p.z - w, p.x, p.y, p.z, p.x, p.y - fold, p.z + w);
+    uv.push(0, t * 2.2, 0.5, t * 2.2, 1, t * 2.2);
+    if (i > 0) {
+      const a = (i - 1) * 3;
+      const b = i * 3;
+      idx.push(a, b, a + 1, b, b + 1, a + 1, a + 1, b + 1, a + 2, b + 1, b + 2, a + 2);
+    }
+  }
+  geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  frondGeoCache.set(key, geo);
+  return geo;
+}
+
+/** A frond mesh leaned outward: geometry bends toward +X, so a
+    Z-lean tips it out and a Y-yaw aims it around the crown. */
+function frondMesh(
+  len: number,
+  wid: number,
+  droop: number,
+  tint: string,
+  yaw: number,
+  lean: number,
+): THREE.Mesh {
+  const m = new THREE.Mesh(frondGeo(len, wid, droop), frondMat(tint));
+  m.rotation.order = "YXZ";
+  m.rotation.y = yaw;
+  m.rotation.z = -lean;
+  m.castShadow = true;
+  return m;
+}
+
+const bladeGeoCache = new Map<string, THREE.BufferGeometry>();
+/** A grass blade: a unit-height cone bent into an arch (the bend
+    is baked in; per-blade scale gives height and thickness). */
+function bladeGeo(): THREE.BufferGeometry {
+  let geo = bladeGeoCache.get("b");
+  if (geo) return geo;
+  geo = new THREE.ConeGeometry(0.06, 1, 5, 5);
+  geo.translate(0, 0.5, 0);
+  const pos = geo.getAttribute("position");
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    pos.setX(i, pos.getX(i) + 0.34 * y * y);
+  }
+  geo.computeVertexNormals();
+  bladeGeoCache.set("b", geo);
+  return geo;
+}
+
+// --- branching structure -------------------------------------------------------
+
+/**
+ * A tapered tube along a curve through `points` — the trunk,
+ * branch and stem primitive. Radius eases r0 → r1 along its
+ * length; the watercolor bark is flat color (trunks read by
+ * their silhouette and shadow, like the dex's ink trunks).
+ */
+function tubeAlong(
+  points: THREE.Vector3[],
+  r0: number,
+  r1: number,
+  color: string,
+): THREE.Mesh {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const segs = 7;
+  const radial = 6;
+  const frames = curve.computeFrenetFrames(segs, false);
+  const pos: number[] = [];
+  const uvA: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const p = curve.getPointAt(t);
+    const N = frames.normals[i]!;
+    const B = frames.binormals[i]!;
+    const r = r0 + (r1 - r0) * t;
+    for (let j = 0; j <= radial; j++) {
+      const a = (j / radial) * Math.PI * 2;
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      pos.push(
+        p.x + r * (cos * N.x + sin * B.x),
+        p.y + r * (cos * N.y + sin * B.y),
+        p.z + r * (cos * N.z + sin * B.z),
+      );
+      uvA.push(j / radial, t);
+    }
+  }
+  for (let i = 0; i < segs; i++) {
+    for (let j = 0; j < radial; j++) {
+      const a = i * (radial + 1) + j;
+      const b = a + radial + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvA, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat(color));
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+/**
+ * A tree's woody frame: a slightly leaning tapered trunk to
+ * height `h`, then `branches` curved branches forking out of its
+ * upper third plus a leader — returns the branch-end points,
+ * which anchor the canopy lobes so the foliage sits ON the
+ * branching that carries it.
+ */
+function growTrunk(
+  g: THREE.Group,
+  o: {
+    h: number;
+    r: number;
+    branches: number;
+    reach: number;
+    rise: number;
+    seed: number;
+    color: string;
+  },
+): THREE.Vector3[] {
+  const rand = mulberry32(o.seed);
+  const leanA = rand() * Math.PI * 2;
+  const lx = Math.cos(leanA) * o.h * 0.045;
+  const lz = Math.sin(leanA) * o.h * 0.045;
+  g.add(
+    tubeAlong(
+      [v3(0, -0.15, 0), v3(lx * 0.4, o.h * 0.55, lz * 0.4), v3(lx, o.h, lz)],
+      o.r,
+      o.r * 0.7,
+      o.color,
+    ),
+  );
+  const ends: THREE.Vector3[] = [];
+  for (let i = 0; i < o.branches; i++) {
+    const a = (i / o.branches) * Math.PI * 2 + rand() * 0.9;
+    const startY = o.h * (0.7 + rand() * 0.28);
+    const start = v3(lx * (startY / o.h), startY, lz * (startY / o.h));
+    const out = 0.55 + rand() * 0.45;
+    const end = v3(
+      start.x + Math.cos(a) * o.reach * out,
+      o.h + o.rise * (0.55 + rand() * 0.6),
+      start.z + Math.sin(a) * o.reach * out,
+    );
+    const mid = start.clone().lerp(end, 0.5);
+    mid.y += o.rise * 0.22;
+    g.add(tubeAlong([start, mid, end], o.r * 0.5, 0.025, o.color));
+    ends.push(end);
+  }
+  const top = v3(lx * 1.5, o.h + o.rise * 1.05, lz * 1.5);
+  g.add(
+    tubeAlong([v3(lx, o.h * 0.88, lz), top], o.r * 0.38, 0.02, o.color),
+  );
+  ends.push(top);
+  return ends;
+}
+
+/**
+ * A bush's woody frame: `count` stems splaying from the base,
+ * curving out to (reach, ~h) — returns the stem tips, which
+ * anchor the canopy lobes.
+ */
+function growStems(
+  g: THREE.Group,
+  o: {
+    count: number;
+    h: number;
+    reach: number;
+    r: number;
+    seed: number;
+    color: string;
+  },
+): THREE.Vector3[] {
+  const rand = mulberry32(o.seed);
+  const ends: THREE.Vector3[] = [];
+  for (let i = 0; i < o.count; i++) {
+    const a = (i / o.count) * Math.PI * 2 + rand() * 0.8;
+    const base = v3(Math.cos(a) * 0.07, -0.05, Math.sin(a) * 0.07);
+    const endR = o.reach * (0.55 + rand() * 0.5);
+    const end = v3(
+      Math.cos(a) * endR,
+      o.h * (0.85 + rand() * 0.3),
+      Math.sin(a) * endR,
+    );
+    const mid = base.clone().lerp(end, 0.5);
+    mid.x *= 0.6;
+    mid.z *= 0.6;
+    g.add(tubeAlong([base, mid, end], o.r, o.r * 0.45, o.color));
+    ends.push(end);
+  }
+  return ends;
+}
+
+// --- canopy clusters -----------------------------------------------------------
+
+interface Lobe {
+  c: THREE.Vector3;
   rx: number;
   ry: number;
   rz: number;
 }
 
-/** Radius of ellipsoid `vol` along the unit direction (dx, dy, dz). */
-function volRadius(vol: Vol, dx: number, dy: number, dz: number): number {
-  return (
-    1 /
-    Math.sqrt((dx / vol.rx) ** 2 + (dy / vol.ry) ** 2 + (dz / vol.rz) ** 2)
-  );
-}
-
-/**
- * Interior depth core (fifth pass): a smooth dark-green volume at
- * 0.82x inside every canopy, so any gap between the painted outer
- * volumes reads as shadowed interior foliage, never as hollow.
- */
-const CANOPY_CORE_COLOR = "#1e3a17";
-function addCanopyCore(
-  g: THREE.Group,
-  x: number,
-  y: number,
-  z: number,
-  rx: number,
-  ry: number,
-  rz: number,
-  seed: number,
-): void {
-  const core = new THREE.Mesh(smoothBlobGeo(seed + 31), mat(CANOPY_CORE_COLOR, 1));
-  core.position.set(x, y, z);
-  core.scale.set(rx * 0.82, ry * 0.82, rz * 0.82);
-  g.add(core);
-}
-
-/** One smooth watercolor-skinned canopy volume (an ellipsoid). */
-function addCanopyVol(
-  g: THREE.Group,
-  vol: Vol,
+/** One foliage lobe mesh at `c`, radius r, vertically flattened
+    by `flat`. */
+function lobeMesh(
+  c: THREE.Vector3,
+  r: number,
+  flat: number,
   tint: string,
   seed: number,
-): void {
-  addCanopyCore(g, vol.cx, vol.cy, vol.cz, vol.rx, vol.ry, vol.rz, seed);
+  leafR?: number,
+): THREE.Mesh {
+  const rand = mulberry32(seed);
   const m = new THREE.Mesh(
-    smoothBlobGeo(seed),
-    foliageMat(tint, foliageRep((vol.rx + vol.rz) / 2)),
+    lobeGeo(Math.floor(rand() * 6)),
+    foliageMat(tint, foliageRep(leafR ?? r)),
   );
-  m.position.set(vol.cx, vol.cy, vol.cz);
-  m.scale.set(vol.rx, vol.ry, vol.rz);
+  m.position.copy(c);
+  m.scale.set(r, r * flat, r * (0.85 + rand() * 0.3));
+  m.rotation.y = rand() * Math.PI * 2;
   m.castShadow = true;
   m.receiveShadow = true;
-  g.add(m);
+  return m;
 }
 
 /**
- * Smooth watercolor-skinned canopy for the non-rose leafy builders
- * — same treatment as the roses, shaped like the old low-poly
- * `canopy()` helper (a sphere squashed vertically).
+ * A canopy: one dark under-canopy mass at 0.8x (gaps between
+ * lobes read as shadowed interior, never see-through) plus a
+ * cluster of flattened lobes — one at each branch/stem anchor,
+ * one on the crown, the rest filled over the envelope with
+ * varied sizes, so the silhouette is irregular and lumpy in a
+ * natural way. Returns the lobes for bloom / fruit placement.
  */
-function texCanopy(
-  r: number,
-  x = 0,
-  y = 0,
-  z = 0,
-  squash = 0.78,
-  seed = 7,
-): THREE.Group {
-  const g = new THREE.Group();
-  addCanopyCore(g, x, y, z, r, r * squash, r, seed);
-  const m = new THREE.Mesh(
-    smoothBlobGeo(seed),
-    foliageMat(
-      FOLIAGE_TINTS[Math.abs(seed) % FOLIAGE_TINTS.length]!,
-      foliageRep(r),
-    ),
+function addCanopyCluster(
+  g: THREE.Group,
+  o: {
+    c: THREE.Vector3;
+    rx: number;
+    ry: number;
+    rz: number;
+    lobes: number;
+    seed: number;
+    tint: string;
+    anchors?: THREE.Vector3[];
+    leafR?: number;
+  },
+): Lobe[] {
+  const rand = mulberry32(o.seed + 5);
+  const mainR = (o.rx + o.rz) / 2;
+  const core = new THREE.Mesh(
+    lobeGeo(Math.abs(o.seed) % 6),
+    mat(CORE_C, 1),
   );
-  m.position.set(x, y, z);
-  m.scale.set(r, r * squash, r);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  g.add(m);
-  return g;
-}
+  core.position.copy(o.c);
+  core.scale.set(o.rx * 0.8, o.ry * 0.8, o.rz * 0.8);
+  core.receiveShadow = true;
+  g.add(core);
 
-interface BloomSpot {
-  x: number;
-  y: number;
-  z: number;
-  /** Center of the volume the spot was sampled on (for sinking). */
-  cx: number;
-  cy: number;
-  cz: number;
+  const lobes: Lobe[] = [];
+  const addLobe = (c: THREE.Vector3, r: number) => {
+    const flat = 0.6 + rand() * 0.22;
+    const m = lobeMesh(c, r, flat, o.tint, o.seed + lobes.length * 17, o.leafR);
+    g.add(m);
+    lobes.push({ c, rx: r, ry: r * flat, rz: r * (0.85 + rand() * 0.3) });
+  };
+  for (const a of o.anchors ?? []) {
+    const out = a.clone().sub(o.c).multiplyScalar(0.12);
+    addLobe(a.clone().add(out), mainR * (0.38 + rand() * 0.16));
+  }
+  addLobe(
+    v3(o.c.x, o.c.y + o.ry * 0.5, o.c.z),
+    mainR * (0.5 + rand() * 0.14),
+  );
+  const target = Math.max(o.lobes, lobes.length);
+  let guard = 0;
+  while (lobes.length < target && guard++ < target * 5) {
+    const theta = rand() * Math.PI * 2;
+    const dy = -0.55 + rand() * 1.45;
+    const s = Math.sqrt(Math.max(0, 1 - dy * dy));
+    const dir = v3(Math.cos(theta) * s, dy, Math.sin(theta) * s);
+    const rr =
+      1 /
+      Math.sqrt(
+        (dir.x / o.rx) ** 2 + (dir.y / o.ry) ** 2 + (dir.z / o.rz) ** 2,
+      );
+    addLobe(
+      o.c.clone().addScaledVector(dir, rr * 0.45),
+      mainR * (0.34 + rand() * 0.26),
+    );
+  }
+  return lobes;
 }
 
 /**
- * `count` spots on the surface of `vols`, spread over the whole
- * visible surface with only a mild top bias (sixth pass — the old
- * strong top bias piled every bloom on the crown). With
- * `clusters` > 0 the spots group into sprays around a few anchor
- * directions (floribunda / grandiflora).
+ * `count` spots on the lobes' surfaces (weighted by lobe size),
+ * spread over the whole visible surface with a mild top bias;
+ * with `clusters` > 0 the spots group into sprays around a few
+ * anchor directions (floribunda / grandiflora).
  */
-function surfaceSpots(
-  vols: Vol[],
+function lobeSpots(
+  lobes: Lobe[],
   count: number,
   seed: number,
   clusters = 0,
-): BloomSpot[] {
+  upBias = 0.35,
+): { p: THREE.Vector3; n: THREE.Vector3 }[] {
   const rand = mulberry32(seed);
-  const weights = vols.map((v) => v.rx * v.rz);
+  const weights = lobes.map((l) => l.rx * l.rz);
   const totalW = weights.reduce((a, b) => a + b, 0);
-  const pickVol = (): Vol => {
+  const pickLobe = (): Lobe => {
     let pick = rand() * totalW;
-    for (let k = 0; k < vols.length; k++) {
+    for (let k = 0; k < lobes.length; k++) {
       pick -= weights[k]!;
-      if (pick <= 0) return vols[k]!;
+      if (pick <= 0) return lobes[k]!;
     }
-    return vols[vols.length - 1]!;
+    return lobes[lobes.length - 1]!;
   };
-  const sampleDir = (biasUp: number): [number, number, number] => {
+  const spotOn = (
+    lobe: Lobe,
+    dir: THREE.Vector3,
+  ): { p: THREE.Vector3; n: THREE.Vector3 } => {
+    const rr =
+      1 /
+      Math.sqrt(
+        (dir.x / lobe.rx) ** 2 +
+          (dir.y / lobe.ry) ** 2 +
+          (dir.z / lobe.rz) ** 2,
+      );
+    const p = lobe.c.clone().addScaledVector(dir, rr);
+    const n = v3(
+      dir.x / (lobe.rx * lobe.rx),
+      dir.y / (lobe.ry * lobe.ry),
+      dir.z / (lobe.rz * lobe.rz),
+    ).normalize();
+    return { p, n };
+  };
+  const sampleDir = (bias: number): THREE.Vector3 => {
     const theta = rand() * Math.PI * 2;
-    const dy = -0.3 + 1.3 * Math.pow(rand(), 1 - biasUp * 0.5);
+    const dy = -0.3 + 1.3 * Math.pow(rand(), 1 - bias * 0.5);
     const s = Math.sqrt(Math.max(0, 1 - dy * dy));
-    return [Math.cos(theta) * s, dy, Math.sin(theta) * s];
+    return v3(Math.cos(theta) * s, dy, Math.sin(theta) * s);
   };
-  const spotAt = (vol: Vol, dir: [number, number, number]): BloomSpot => {
-    const rr = volRadius(vol, dir[0], dir[1], dir[2]);
-    return {
-      x: vol.cx + dir[0] * rr,
-      y: vol.cy + dir[1] * rr,
-      z: vol.cz + dir[2] * rr,
-      cx: vol.cx,
-      cy: vol.cy,
-      cz: vol.cz,
-    };
-  };
-  const spots: BloomSpot[] = [];
+  const spots: { p: THREE.Vector3; n: THREE.Vector3 }[] = [];
   if (clusters > 0) {
     const per = Math.ceil(count / clusters);
     for (let c = 0; c < clusters && spots.length < count; c++) {
-      const vol = pickVol();
+      const lobe = pickLobe();
       const anchor = sampleDir(0.6);
       for (let i = 0; i < per && spots.length < count; i++) {
-        const dir = new THREE.Vector3(
-          anchor[0] + (rand() - 0.5) * 0.55,
-          Math.max(-0.1, anchor[1] + (rand() - 0.5) * 0.55),
-          anchor[2] + (rand() - 0.5) * 0.55,
-        ).normalize();
-        spots.push(spotAt(vol, [dir.x, dir.y, dir.z]));
+        const dir = anchor
+          .clone()
+          .add(v3((rand() - 0.5) * 0.55, (rand() - 0.5) * 0.55, (rand() - 0.5) * 0.55))
+          .normalize();
+        spots.push(spotOn(lobe, dir));
       }
     }
   }
   while (spots.length < count) {
-    spots.push(spotAt(pickVol(), sampleDir(0.35)));
+    spots.push(spotOn(pickLobe(), sampleDir(upBias)));
   }
   return spots;
 }
 
-/** Polar angle of the bloom cap: a shallow dome, not a ball. */
-const BLOOM_CAP_THETA = 0.9;
-
-const bloomCapGeoCache = new Map<number, THREE.SphereGeometry>();
-function bloomCapGeo(size: number): THREE.SphereGeometry {
-  const key = Math.round(size * 100);
-  let geo = bloomCapGeoCache.get(key);
-  if (!geo) {
-    const R = size / 2;
-    geo = new THREE.SphereGeometry(R, 24, 8, 0, Math.PI * 2, 0, BLOOM_CAP_THETA);
-    // Eighth pass: PLANAR-projected UVs. The stock sphere UVs wrap
-    // the painting around the head — pinched at the poles, smeared
-    // at the rim — which is what made every bloom read as a
-    // cauliflower. Instead each vertex samples the medallion
-    // painting by its local x/z, exactly as if the painting were
-    // projected straight down onto the cap: u = x/(2R) + 0.5,
-    // v = z/(2R) + 0.5. The rose sits undistorted at the cap's
-    // centre and the painting's leaf ring lands at the rim, where
-    // it blends into the canopy the cap is sunk into.
-    const pos = geo.getAttribute("position");
-    const uv = geo.getAttribute("uv");
-    for (let i = 0; i < pos.count; i++) {
-      uv.setXY(i, pos.getX(i) / (2 * R) + 0.5, pos.getZ(i) / (2 * R) + 0.5);
-    }
-    bloomCapGeoCache.set(key, geo);
-  }
-  return geo;
-}
-
 /**
- * Pins `count` rose heads onto the canopy volumes: each is a
- * shallow spherical CAP wearing the medallion painting
- * (ROSE_MEDALLION_TEX) through planar-projected UVs, tinted with
- * the variety's bloom color (bloom2 every third head). The cap's
- * local +Y is aimed along the canopy surface normal with a random
- * spin about the normal so heads vary, and the cap is seated so
- * its rim sits slightly BELOW the canopy surface — the painted
- * leaf ring at the rim meets the real foliage and the rose dome
- * rises out of it. No wrapped spheres, no center cup.
+ * Pins `count` bloom medallions onto the lobes: each is a FLAT
+ * DISC wearing the medallion painting (rose undistorted at its
+ * centre, painted leaf ring at the rim blending into the lobe),
+ * facing outward along the surface normal with a random spin
+ * and a slight natural tilt, seated just proud of the surface
+ * so the rim tucks against the foliage. bloom2 tints every
+ * third disc on bicolor varieties.
  */
-function placeBlooms(
+function placeBloomDiscs(
   g: THREE.Group,
-  vols: Vol[],
+  lobes: Lobe[],
   count: number,
   size: number,
   bloom: string,
   bloom2: string | undefined,
   seed: number,
   clusters = 0,
-) {
-  const rand = mulberry32(seed + 101);
-  const spots = surfaceSpots(vols, count, seed + 77, clusters);
-  const UP = new THREE.Vector3(0, 1, 0);
-  const R = size / 2;
-  // The cap's rim plane sits at local y = R·cos(theta); seat the
-  // sphere centre that far plus a small sink behind the surface
-  // point, so the rim tucks into the foliage and only the dome
-  // (R·(1 − cos theta) ≈ 0.38R tall) shows.
-  const seat = R * Math.cos(BLOOM_CAP_THETA) + R * 0.08;
+  upBias = 0.35,
+): void {
+  const rand = mulberry32(seed + 31);
+  const spots = lobeSpots(lobes, count, seed + 7, clusters, upBias);
+  const Z = v3(0, 0, 1);
   spots.forEach((s, k) => {
+    const sz = size * (0.85 + rand() * 0.35);
     const m = new THREE.Mesh(
-      bloomCapGeo(size),
-      roseMat(bloom2 && k % 3 === 2 ? bloom2 : bloom),
+      discGeo(sz),
+      bloomDiscMat(bloom2 && k % 3 === 2 ? bloom2 : bloom),
     );
-    // Surface normal: from the volume's centre out to the spot.
-    const n = new THREE.Vector3(s.x - s.cx, s.y - s.cy, s.z - s.cz);
-    if (n.lengthSq() < 1e-6) n.set(0, 1, 0);
-    n.normalize();
-    m.position.set(s.x - n.x * seat, s.y - n.y * seat, s.z - n.z * seat);
-    // Rose out: local +Y along the normal, then a random spin
-    // about the normal so no two heads align.
-    m.quaternion.setFromUnitVectors(UP, n);
+    m.position.copy(s.p).addScaledVector(s.n, sz * 0.05);
+    m.quaternion.setFromUnitVectors(Z, s.n);
     m.quaternion.premultiply(
-      new THREE.Quaternion().setFromAxisAngle(n, rand() * Math.PI * 2),
+      new THREE.Quaternion().setFromAxisAngle(s.n, rand() * Math.PI * 2),
     );
-    m.castShadow = false;
+    const ref = Math.abs(s.n.y) < 0.9 ? v3(0, 1, 0) : v3(1, 0, 0);
+    const tangent = new THREE.Vector3().crossVectors(s.n, ref).normalize();
+    m.quaternion.premultiply(
+      new THREE.Quaternion().setFromAxisAngle(tangent, (rand() - 0.5) * 0.45),
+    );
     g.add(m);
   });
 }
 
-const CANE_C = "#6f4b2c";
-
-/** One cane: a thin cylinder from a base point to a top point. */
-function cane(
+/**
+ * Flower heads for the flowering shrubs (hydrangea, gardenia,
+ * azalea): a small displaced-sphere cluster ball per head — it
+ * reads as a ball of tiny florets, not a bead — seated on the
+ * lobe surface.
+ */
+function placeFlowerHeads(
   g: THREE.Group,
-  x0: number,
-  z0: number,
-  x1: number,
-  y1: number,
-  z1: number,
-  r = 0.04,
-) {
-  const a = new THREE.Vector3(x0, 0, z0);
-  const b = new THREE.Vector3(x1, y1, z1);
-  const m = mesh(
-    new THREE.CylinderGeometry(r * 0.8, r, a.distanceTo(b), 5),
-    CANE_C,
-  );
-  m.position.copy(a).add(b).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(
-    new THREE.Vector3(0, 1, 0),
-    b.sub(a).normalize(),
-  );
-  g.add(m);
-}
-
-/** A splayed fan of canes rising from the base into the canopy. */
-function canes(
-  g: THREE.Group,
+  lobes: Lobe[],
   count: number,
-  topY: number,
-  topSpread: number,
+  size: number,
+  colors: string[],
   seed: number,
-) {
-  const rand = mulberry32(seed);
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + rand() * 0.6;
-    const ts = topSpread * (0.45 + rand() * 0.55);
-    cane(
-      g,
-      Math.cos(a) * 0.09,
-      Math.sin(a) * 0.09,
-      Math.cos(a) * ts,
-      topY,
-      Math.sin(a) * ts,
-      0.035 + rand() * 0.015,
+): void {
+  const rand = mulberry32(seed + 43);
+  const spots = lobeSpots(lobes, count, seed + 13);
+  spots.forEach((s, k) => {
+    const sz = size * (0.85 + rand() * 0.35);
+    const m = new THREE.Mesh(
+      lobeGeo(Math.floor(rand() * 6)),
+      mat(colors[k % colors.length]!, 0.95),
     );
-  }
+    m.position.copy(s.p).addScaledVector(s.n, sz * 0.2);
+    m.scale.set(sz, sz * 0.72, sz);
+    m.rotation.y = rand() * Math.PI * 2;
+    g.add(m);
+  });
 }
+
+/** Fruit scattered on the lobes: small balls half-sunk in the
+    foliage surface. */
+function placeFruit(
+  g: THREE.Group,
+  lobes: Lobe[],
+  count: number,
+  size: number,
+  colors: string[],
+  seed: number,
+): void {
+  const rand = mulberry32(seed + 53);
+  const spots = lobeSpots(lobes, count, seed + 19);
+  spots.forEach((s, k) => {
+    const m = new THREE.Mesh(
+      ballGeo(size),
+      mat(colors[k % colors.length]!, 0.7),
+    );
+    m.position.copy(s.p).addScaledVector(s.n, size * 0.18);
+    g.add(m);
+  });
+}
+
+// --- roses ---------------------------------------------------------------------
 
 type RoseKind = "ht" | "fl" | "gf" | "sh" | "gc" | "tr" | "cl";
 
@@ -1482,10 +1689,10 @@ function buildRose(
   const tint = FOLIAGE_TINTS[Math.abs(seed) % FOLIAGE_TINTS.length]!;
 
   if (kind === "cl") {
-    // Trellis: two posts + an arched top, canes climbing it (all
-    // kept from the previous build) — the foliage is now smooth
-    // watercolor-skinned clusters along the arch and posts, with
-    // blooms on their surfaces.
+    // Climbing rose on its own little trellis: two posts and an
+    // arch (the frame is the plant's support, kept), stems as
+    // curved tubes climbing the posts and following the arch,
+    // lobe clusters along the frame, discs on the lobes.
     const archR = Math.max(0.6, d / 2 - 0.15);
     const postH = Math.max(0.5, H - archR);
     for (const side of [-1, 1]) {
@@ -1502,107 +1709,512 @@ function buildRose(
     g.add(
       mesh(new THREE.TorusGeometry(archR, 0.055, 6, 24, Math.PI), FRAME_C, 0, postH, 0),
     );
-    // Canes from the bases up onto the arch.
-    cane(g, -archR * 0.95, 0.07, Math.cos(Math.PI * 0.28) * archR, postH + Math.sin(Math.PI * 0.28) * archR, 0, 0.04);
-    cane(g, archR * 0.95, -0.07, Math.cos(Math.PI * 0.72) * archR, postH + Math.sin(Math.PI * 0.72) * archR, 0, 0.04);
-    cane(g, -archR * 0.95, -0.07, Math.cos(Math.PI * 0.45) * archR, postH + Math.sin(Math.PI * 0.45) * archR, 0, 0.035);
-    cane(g, archR * 0.95, 0.07, Math.cos(Math.PI * 0.55) * archR, postH + Math.sin(Math.PI * 0.55) * archR, 0, 0.035);
+    for (const side of [-1, 1]) {
+      g.add(
+        tubeAlong(
+          [
+            v3(side * archR * 0.92, -0.05, 0.07),
+            v3(side * archR * 1.02, postH * 0.5, -0.05),
+            v3(side * archR * 0.94, postH * 0.95, 0.04),
+          ],
+          0.038,
+          0.02,
+          STEM_C,
+        ),
+      );
+    }
+    const archPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 4; i++) {
+      const a = (i / 4) * Math.PI;
+      archPts.push(
+        v3(Math.cos(a) * archR, postH + Math.sin(a) * archR, i % 2 ? 0.06 : -0.06),
+      );
+    }
+    g.add(tubeAlong(archPts, 0.03, 0.015, STEM_C));
 
-    const tubeR = Math.min(0.6, Math.max(0.28, d / 8)) * 1.5;
-    const vols: Vol[] = [];
-    const nArch = 9;
+    const lobes: Lobe[] = [];
+    const tubeR = Math.min(0.55, Math.max(0.34, d / 6.5));
+    const nArch = 7;
     for (let i = 0; i < nArch; i++) {
       const a = (Math.PI * (i + 0.5)) / nArch;
-      vols.push({
-        cx: Math.cos(a) * archR,
-        cy: postH + Math.sin(a) * archR,
-        cz: 0,
-        rx: tubeR,
-        ry: tubeR,
-        rz: tubeR,
-      });
+      const c = v3(Math.cos(a) * archR, postH + Math.sin(a) * archR, 0);
+      g.add(lobeMesh(c, tubeR, 0.72, tint, seed + i * 7));
+      lobes.push({ c, rx: tubeR, ry: tubeR * 0.72, rz: tubeR });
     }
     for (const side of [-1, 1]) {
-      vols.push({
-        cx: side * archR,
-        cy: postH * 0.5,
-        cz: 0,
-        rx: tubeR * 0.9,
-        ry: Math.max(tubeR, postH * 0.55),
-        rz: tubeR * 0.9,
-      });
+      const c = v3(side * archR, postH * 0.5, 0);
+      const m = lobeMesh(c, tubeR * 0.92, 1.5, tint, seed + 40 + side);
+      g.add(m);
+      lobes.push({ c, rx: tubeR * 0.92, ry: tubeR * 1.38, rz: tubeR * 0.92 });
     }
-    vols.forEach((vol, i) => addCanopyVol(g, vol, tint, seed + 5 + i * 3));
-    placeBlooms(g, vols, 15, 0.3, bloom, bloom2, seed + 11);
+    placeBloomDiscs(g, lobes, 15, 0.3, bloom, bloom2, seed + 11);
     return;
   }
 
   if (kind === "gc") {
-    // Groundcover: a low, wide mat hugging the ground (no canes —
-    // a mat is correct), one smooth textured volume, blooms
-    // across its top.
-    const vol: Vol = { cx: 0, cy: H * 0.48, cz: 0, rx: R * 0.98, ry: H * 0.48, rz: R * 0.98 };
-    addCanopyVol(g, vol, tint, seed + 5);
-    placeBlooms(g, [vol], 20, 0.22, bloom, bloom2, seed + 11);
+    // Groundcover: a low, wide mat of small lobes hugging the
+    // ground (no stems — a mat is correct), discs across its top.
+    const core = new THREE.Mesh(lobeGeo(Math.abs(seed) % 6), mat(CORE_C, 1));
+    core.position.set(0, H * 0.3, 0);
+    core.scale.set(R * 0.85, H * 0.3, R * 0.85);
+    g.add(core);
+    const lobes: Lobe[] = [];
+    const rand = mulberry32(seed + 3);
+    const addMat = (c: THREE.Vector3, r: number) => {
+      g.add(lobeMesh(c, r, 0.5, tint, seed + lobes.length * 13));
+      lobes.push({ c, rx: r, ry: r * 0.5, rz: r });
+    };
+    addMat(v3(0, H * 0.36, 0), R * 0.52);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + rand() * 0.7;
+      addMat(
+        v3(Math.cos(a) * R * 0.42, H * 0.3, Math.sin(a) * R * 0.42),
+        R * (0.42 + rand() * 0.12),
+      );
+    }
+    placeBloomDiscs(g, lobes, 20, 0.22, bloom, bloom2, seed + 11, 0, 0.6);
     return;
   }
 
-  // Bush forms: canopy volume in the upper part of the plant, held
-  // off the ground by canes (or, for the tree rose, a trunk).
-  let underside: number;
-  let bloomCount: number;
-  let bloomSize: number;
-  let bloomClusters = 0;
-  let caneCount = 6;
-  if (kind === "ht") {
-    underside = 0.42; bloomCount = 8; bloomSize = 0.42;
-  } else if (kind === "fl") {
-    underside = 0.3; bloomCount = 20; bloomSize = 0.3; bloomClusters = 5; caneCount = 5;
-  } else if (kind === "gf") {
-    underside = 0.45; bloomCount = 12; bloomSize = 0.4; bloomClusters = 4;
-  } else if (kind === "sh") {
-    underside = 0.35; bloomCount = 20; bloomSize = 0.3;
-  } else {
-    underside = 0.58; bloomCount = 15; bloomSize = 0.3; // tr
-  }
-  const caneTop = underside * H * 1.25;
-
-  const ry = ((1 - underside) / 2) * H;
-  const vol: Vol = {
-    cx: 0,
-    cy: underside * H + ry,
-    cz: 0,
-    rx: R * 0.95,
-    ry,
-    rz: R * 0.95,
-  };
-  const vols =
-    kind === "sh"
-      ? [
-          vol,
-          { cx: -R * 0.42, cy: vol.cy - H * 0.06, cz: R * 0.15, rx: R * 0.6, ry: ry * 0.78, rz: R * 0.6 },
-          { cx: R * 0.42, cy: vol.cy - H * 0.06, cz: -R * 0.15, rx: R * 0.6, ry: ry * 0.78, rz: R * 0.6 },
-        ]
-      : [vol];
-
   if (kind === "tr") {
-    // One straight trunk to the canopy ball.
-    g.add(
-      mesh(
-        new THREE.CylinderGeometry(0.05, 0.075, underside * H, 7),
-        "#6b4a2f",
-        0,
-        (underside * H) / 2,
-        0,
-      ),
-    );
-  } else {
-    canes(g, caneCount, caneTop, vol.rx * 0.5, seed + 3);
+    // Tree rose: a taller clear trunk forking into short
+    // branches, then the cluster — the standard's graft head.
+    const ends = growTrunk(g, {
+      h: H * 0.58,
+      r: 0.06,
+      branches: 3,
+      reach: R * 0.42,
+      rise: H * 0.12,
+      seed,
+      color: BARK_C,
+    });
+    const lobes = addCanopyCluster(g, {
+      c: v3(0, H * 0.8, 0),
+      rx: R * 0.95,
+      ry: H * 0.22,
+      rz: R * 0.95,
+      lobes: 6,
+      seed,
+      tint,
+      anchors: ends,
+    });
+    placeBloomDiscs(g, lobes, 14, 0.3, bloom, bloom2, seed + 11);
+    return;
   }
-  vols.forEach((v2, i) => addCanopyVol(g, v2, tint, seed + 5 + i * 3));
-  placeBlooms(g, vols, bloomCount, bloomSize, bloom, bloom2, seed + 11, bloomClusters);
+
+  // Bush forms: a splay of curved stems carrying a lobe cluster.
+  let stemCount = 5;
+  let stemTop = 0.5;
+  let stemReach = 0.42;
+  let cyF = 0.7;
+  let ryF = 0.3;
+  let lobeCount = 6;
+  let bloomCount = 8;
+  let bloomSize = 0.42;
+  let bloomClusters = 0;
+  if (kind === "fl") {
+    stemCount = 6; stemTop = 0.42; stemReach = 0.5;
+    cyF = 0.62; ryF = 0.36; lobeCount = 7;
+    bloomCount = 18; bloomSize = 0.3; bloomClusters = 5;
+  } else if (kind === "gf") {
+    stemTop = 0.55; cyF = 0.72; ryF = 0.28;
+    bloomCount = 12; bloomSize = 0.4; bloomClusters = 4;
+  } else if (kind === "sh") {
+    stemCount = 6; stemTop = 0.45; stemReach = 0.55;
+    cyF = 0.58; ryF = 0.4; lobeCount = 8;
+    bloomCount = 18; bloomSize = 0.3;
+  }
+  const ends = growStems(g, {
+    count: stemCount,
+    h: H * stemTop,
+    reach: R * stemReach,
+    r: 0.04,
+    seed: seed + 3,
+    color: STEM_C,
+  });
+  const lobes = addCanopyCluster(g, {
+    c: v3(0, H * cyF, 0),
+    rx: R * 0.95,
+    ry: H * ryF,
+    rz: R * 0.95,
+    lobes: lobeCount,
+    seed,
+    tint,
+    anchors: ends,
+  });
+  placeBloomDiscs(g, lobes, bloomCount, bloomSize, bloom, bloom2, seed + 11, bloomClusters);
 }
 
+// --- shrubs, trees, and the non-woody kinds ------------------------------------
+
+/**
+ * A leafy bush on splayed stems with a lobe-cluster canopy —
+ * the shared form for shrubs, berry bushes and flowering
+ * shrubs, with fruit or flower heads scattered on the lobes.
+ * `treeForm` swaps the stems for a taller clear trunk (Tree
+ * Form Gardenia, per Jonathan's rule for tree-form plants).
+ */
+function buildBush(
+  g: THREE.Group,
+  o: {
+    d: number;
+    seed: number;
+    plantType: string;
+    fruit?: { colors: string[]; size: number; count: number };
+    flowers?: { colors: string[]; size: number; count: number };
+    treeForm?: boolean;
+  },
+): void {
+  const d = o.d;
+  const R = d / 2;
+  const H = d * 0.92;
+  const tint = FOLIAGE_TINTS[Math.abs(o.seed) % FOLIAGE_TINTS.length]!;
+  let anchors: THREE.Vector3[];
+  let c: THREE.Vector3;
+  let ry: number;
+  if (o.treeForm) {
+    anchors = growTrunk(g, {
+      h: 2.0,
+      r: 0.075,
+      branches: 3,
+      reach: R * 0.5,
+      rise: 0.5,
+      seed: o.seed,
+      color: BARK_C,
+    });
+    c = v3(0, 2.0 + R * 0.6, 0);
+    ry = R * 0.64;
+  } else {
+    anchors = growStems(g, {
+      count: 5,
+      h: H * 0.45,
+      reach: R * 0.42,
+      r: 0.05,
+      seed: o.seed + 3,
+      color: BARK_C,
+    });
+    c = v3(0, H * 0.6, 0);
+    ry = H * 0.4;
+  }
+  const lobes = addCanopyCluster(g, {
+    c,
+    rx: R * 0.98,
+    ry,
+    rz: R * 0.98,
+    lobes: 7,
+    seed: o.seed,
+    tint,
+    anchors,
+  });
+  if (o.fruit) {
+    placeFruit(g, lobes, o.fruit.count, o.fruit.size, o.fruit.colors, o.seed + 21);
+  }
+  if (o.flowers) {
+    placeFlowerHeads(g, lobes, o.flowers.count, o.flowers.size, o.flowers.colors, o.seed + 23);
+  }
+}
+
+/** Evergreens: stacked cone layers wearing the foliage painting
+    (Japanese Yew, Pringle Dwarf Yew), or — for the columnar
+    Podocarpus — a stack of flattened lobes up a short trunk. */
+function buildEvergreen(
+  g: THREE.Group,
+  plantType: string,
+  d: number,
+  seed: number,
+): void {
+  const rand = mulberry32(seed);
+  const tint = "#b7ccb0";
+  if (plantType.includes("Podocarpus")) {
+    const H = Math.max(4.2, d * 1.9);
+    g.add(mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.5, 6), BARK_C, 0, 0.25, 0));
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const f = i / (n - 1);
+      const y = 0.55 + (H - 1.0) * f;
+      const r = (d / 2) * (0.95 - 0.18 * f) * (0.92 + rand() * 0.16);
+      const m = lobeMesh(v3((rand() - 0.5) * 0.14, y, (rand() - 0.5) * 0.14), r, 0.62, tint, seed + i * 7);
+      g.add(m);
+    }
+    return;
+  }
+  const H = Math.max(2.4, d * 1.08);
+  g.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.55, 6), BARK_C, 0, 0.27, 0));
+  const tiers = 4;
+  for (let i = 0; i < tiers; i++) {
+    const f = i / (tiers - 1);
+    const coneR = (d / 2) * (1 - f * 0.6);
+    const coneH = H * 0.38;
+    const baseY = 0.3 + f * (H - 1.1);
+    const m = new THREE.Mesh(
+      new THREE.ConeGeometry(coneR, coneH, 20, 1),
+      foliageMat(i % 2 ? tint : "#a9c2a2", foliageRep(coneR)),
+    );
+    m.position.set(0, baseY + coneH / 2, 0);
+    m.rotation.y = rand() * Math.PI * 2;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  const tip = lobeMesh(v3(0, H + 0.1, 0), d * 0.13, 0.9, tint, seed + 31);
+  g.add(tip);
+}
+
+/** Palm: a curved tapered trunk and a crown of long arching
+    fronds, plus two hanging dead fronds and a fruit cluster. */
+function buildPalm(g: THREE.Group, d: number, seed: number): void {
+  const rand = mulberry32(seed);
+  const H = Math.min(6, Math.max(3.6, d * 0.62));
+  const leanA = rand() * Math.PI * 2;
+  const lx = Math.cos(leanA) * 0.5;
+  const lz = Math.sin(leanA) * 0.5;
+  g.add(
+    tubeAlong(
+      [v3(0, -0.1, 0), v3(lx * 0.3, H * 0.52, lz * 0.3), v3(lx, H, lz)],
+      0.21,
+      0.13,
+      "#7a6248",
+    ),
+  );
+  const crown = v3(lx, H + 0.1, lz);
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const f = frondMesh(
+      d * 0.44,
+      0.85,
+      1.05,
+      "#eef5e6",
+      (i / n) * Math.PI * 2 + rand() * 0.5,
+      0.55 + rand() * 0.65,
+    );
+    f.position.copy(crown);
+    g.add(f);
+  }
+  for (let i = 0; i < 2; i++) {
+    const f = frondMesh(
+      d * 0.34,
+      0.6,
+      1.3,
+      "#d8c49a",
+      rand() * Math.PI * 2,
+      2.1 + rand() * 0.3,
+    );
+    f.position.copy(crown);
+    g.add(f);
+  }
+  for (const s of [-1, 1]) {
+    const nut = new THREE.Mesh(ballGeo(0.34), mat("#6b5136", 0.9));
+    nut.position.set(crown.x + s * 0.17, crown.y - 0.24, crown.z + s * 0.08);
+    g.add(nut);
+  }
+}
+
+/**
+ * Ornamental grasses: a cluster of tapered, arching blade-cones
+ * in varied greens over a low foliage mound. Pink Muhly gets
+ * its pink haze (soft pink lobes riding the blades); Pampas
+ * gets cream plumes.
+ */
+function buildGrass(
+  g: THREE.Group,
+  plantType: string,
+  d: number,
+  seed: number,
+): void {
+  const rand = mulberry32(seed);
+  const R = d / 2;
+  const H = Math.max(1.1, d * 0.52);
+  const core = new THREE.Mesh(lobeGeo(Math.abs(seed) % 6), mat(CORE_C, 1));
+  core.position.set(0, H * 0.14, 0);
+  core.scale.set(R * 0.7, H * 0.16, R * 0.7);
+  g.add(core);
+  g.add(lobeMesh(v3(0, H * 0.2, 0), R * 0.55, 0.5, "#cfe0bd", seed + 2, R * 0.4));
+  const greens = ["#67963c", "#598636", "#71a047"];
+  const blades = 16;
+  for (let i = 0; i < blades; i++) {
+    const a = rand() * Math.PI * 2;
+    const rr = R * (0.1 + rand() * 0.62);
+    const b = new THREE.Mesh(
+      bladeGeo(),
+      mat(greens[i % greens.length]!, 0.95),
+    );
+    b.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr);
+    b.scale.set(1.5 + rand() * 0.9, H * (0.7 + rand() * 0.5), 1.5 + rand() * 0.9);
+    b.rotation.order = "YXZ";
+    b.rotation.y = rand() * Math.PI * 2;
+    b.rotation.x = Math.sin(a) * 0.22 * (rr / R);
+    b.rotation.z = -Math.cos(a) * 0.22 * (rr / R);
+    b.castShadow = true;
+    g.add(b);
+  }
+  if (plantType.includes("Muhly")) {
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + rand() * 0.8;
+      const m = new THREE.Mesh(
+        lobeGeo(Math.floor(rand() * 6)),
+        mat("#d98aa8", 1),
+      );
+      m.position.set(Math.cos(a) * R * 0.35, H * 0.78, Math.sin(a) * R * 0.35);
+      m.scale.set(R * 0.42, R * 0.26, R * 0.42);
+      g.add(m);
+    }
+  } else if (plantType.includes("Pampas")) {
+    for (let i = 0; i < 4; i++) {
+      const a = rand() * Math.PI * 2;
+      const plume = new THREE.Mesh(
+        new THREE.ConeGeometry(0.09, H * 0.55, 6),
+        mat("#dcc7a0", 1),
+      );
+      plume.position.set(Math.cos(a) * R * 0.2, H + H * 0.22, Math.sin(a) * R * 0.2);
+      plume.rotation.set((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.3);
+      g.add(plume);
+    }
+  }
+}
+
+/** Potted cacti: a terracotta pot holding stacked, segmented
+    rounded columns of varied heights. */
+function buildCactus(g: THREE.Group, d: number, seed: number): void {
+  const rand = mulberry32(seed);
+  const potTopR = d * 0.27;
+  const potH = 0.5;
+  g.add(
+    mesh(new THREE.CylinderGeometry(potTopR, potTopR * 0.78, potH, 12), "#a15c38", 0, potH / 2, 0),
+  );
+  g.add(
+    mesh(new THREE.CylinderGeometry(potTopR * 1.07, potTopR * 1.07, 0.09, 12), "#b06a42", 0, potH - 0.04, 0),
+  );
+  const column = (
+    x: number,
+    z: number,
+    r: number,
+    len: number,
+    tilt: number,
+  ) => {
+    const m = new THREE.Mesh(
+      new THREE.CapsuleGeometry(r, len, 4, 10),
+      mat("#3e7d3a", 0.95),
+    );
+    m.position.set(x, potH + (len + 2 * r) / 2 - 0.06, z);
+    m.rotation.z = tilt;
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  column(0, 0, 0.29, 0.85, 0.03);
+  column(potTopR * 0.52, 0.1, 0.19, 0.42, -0.07);
+  column(-potTopR * 0.5, -0.12, 0.15, 0.26, 0.09);
+  const flower = new THREE.Mesh(ballGeo(0.15), mat("#d96f8a", 0.8));
+  flower.position.set(0.02, potH + 1.5 + rand() * 0.05, 0);
+  g.add(flower);
+}
+
+/** Aloe: a rosette of thick tapered spikes in two rings over a
+    small pot. */
+function buildAloe(g: THREE.Group, d: number, seed: number): void {
+  const rand = mulberry32(seed);
+  const potTopR = d * 0.26;
+  const potH = 0.42;
+  g.add(
+    mesh(new THREE.CylinderGeometry(potTopR, potTopR * 0.78, potH, 12), "#a15c38", 0, potH / 2, 0),
+  );
+  const spikeGeo = new THREE.ConeGeometry(0.17, 1, 6);
+  spikeGeo.translate(0, 0.5, 0);
+  const shades = ["#4d8a52", "#437a47", "#5f9a68"];
+  const spike = (
+    a: number,
+    ringR: number,
+    len: number,
+    tilt: number,
+    k: number,
+  ) => {
+    const m = new THREE.Mesh(spikeGeo, mat(shades[k % shades.length]!, 0.9));
+    m.position.set(Math.cos(a) * ringR, potH - 0.03, Math.sin(a) * ringR);
+    m.scale.set(1, len, 0.55);
+    // Aim +Y along the outward-tilted direction, then a random
+    // twist about the spike's own axis so the flattened leaves
+    // don't all face the same way.
+    const dir = v3(
+      Math.cos(a) * Math.sin(tilt),
+      Math.cos(tilt),
+      Math.sin(a) * Math.sin(tilt),
+    );
+    m.quaternion.setFromUnitVectors(v3(0, 1, 0), dir);
+    m.rotateY(rand() * Math.PI * 2);
+    m.castShadow = true;
+    g.add(m);
+  };
+  for (let i = 0; i < 7; i++) {
+    spike((i / 7) * Math.PI * 2 + rand() * 0.3, 0.15, 0.85, 0.8, i);
+  }
+  for (let i = 0; i < 5; i++) {
+    spike((i / 5) * Math.PI * 2 + 0.4 + rand() * 0.3, 0.08, 1.0, 0.38, i + 1);
+  }
+  spike(rand() * Math.PI * 2, 0, 1.15, 0.06, 2);
+}
+
+/** Fern: a ground-level rosette of arching fronds. */
+function buildFern(g: THREE.Group, d: number, seed: number): void {
+  const rand = mulberry32(seed);
+  const core = new THREE.Mesh(lobeGeo(Math.abs(seed) % 6), mat(CORE_C, 1));
+  core.position.set(0, 0.12, 0);
+  core.scale.set(0.3, 0.14, 0.3);
+  g.add(core);
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const f = frondMesh(
+      d * 0.62,
+      0.36,
+      1.0,
+      "#b9d2ac",
+      (i / n) * Math.PI * 2 + rand() * 0.4,
+      0.75 + rand() * 0.4,
+    );
+    f.position.set(0, 0.05, 0);
+    g.add(f);
+  }
+}
+
+/** Grape vine: posts and a crossbar scaled to the def's spread,
+    woody stems climbing the posts, and a hedge of flattened
+    lobes along the bar. */
+function buildGrape(g: THREE.Group, d: number, seed: number): void {
+  const tint = FOLIAGE_TINTS[Math.abs(seed) % FOLIAGE_TINTS.length]!;
+  const half = d / 2 - 0.25;
+  for (const side of [-1, 1]) {
+    g.add(
+      mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.3, 6), "#7a6248", side * half, 1.15, 0),
+    );
+    g.add(
+      tubeAlong(
+        [
+          v3(side * half * 0.94, -0.05, 0.09),
+          v3(side * half * 1.01, 1.1, -0.06),
+          v3(side * half * 0.96, 2.1, 0.03),
+        ],
+        0.05,
+        0.03,
+        STEM_C,
+      ),
+    );
+  }
+  const bar = mesh(new THREE.CylinderGeometry(0.07, 0.07, d - 0.2, 6), "#7a6248", 0, 2.15, 0);
+  bar.rotation.z = Math.PI / 2;
+  g.add(bar);
+  const core = new THREE.Mesh(lobeGeo(Math.abs(seed) % 6), mat(CORE_C, 1));
+  core.position.set(0, 1.92, 0);
+  core.scale.set(d * 0.42, 0.5, 0.75);
+  g.add(core);
+  const rand = mulberry32(seed + 9);
+  const n = Math.max(3, Math.round(d / 1.7));
+  for (let i = 0; i < n; i++) {
+    const f = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+    const c = v3(f * (d / 2 - 0.85), 1.98 + rand() * 0.22, (rand() - 0.5) * 0.5);
+    g.add(lobeMesh(c, 0.95, 0.62, tint, seed + i * 11));
+  }
+}
+
+// --- the dispatch ---------------------------------------------------------------
 
 function buildPlant(
   plantType: string,
@@ -1612,56 +2224,81 @@ function buildPlant(
   const def = plantByType(plantType);
   const g = new THREE.Group();
   const d = def.diameter;
-  // Rose metadata (present on rose defs only): mature height from the
-  // plan cards rides in def.h, and the bloom colors tint the model's
-  // blossoms. The seed varies the bloom scatter per variety.
+  const R = d / 2;
+  // Rose metadata (present on rose defs only): mature height from
+  // the plan cards rides in def.h, and the bloom colors tint the
+  // model's blossoms. The seed varies the growth per variety.
   const hgt = def.h ?? 3.5;
   const bloom = def.bloom ?? "#c93a4a";
   const bloom2 = def.bloom2;
   const seed = [...plantType].reduce((a, c) => a + c.charCodeAt(0), 11);
+  const tint = FOLIAGE_TINTS[Math.abs(seed) % FOLIAGE_TINTS.length]!;
   switch (def.icon) {
     case "shadeTree": {
-      g.add(trunk(3.6, 0.3, 0.46));
-      g.add(texCanopy(4.6, 0, 6.4, 0, 0.78, seed));
-      g.add(texCanopy(3.1, 2.7, 5.3, 1.5, 0.78, seed + 1));
-      g.add(texCanopy(2.9, -2.9, 5.5, -1.3, 0.78, seed + 2));
+      const trunkH = Math.min(3.8, Math.max(2.6, d * 0.24));
+      const ends = growTrunk(g, {
+        h: trunkH,
+        r: 0.4,
+        branches: 5,
+        reach: R * 0.5,
+        rise: R * 0.24,
+        seed,
+        color: BARK_C,
+      });
+      addCanopyCluster(g, {
+        c: v3(0, trunkH + R * 0.32, 0),
+        rx: R * 0.99,
+        ry: R * 0.47,
+        rz: R * 0.99,
+        lobes: 10,
+        seed,
+        tint,
+        anchors: ends,
+      });
       break;
     }
     case "fruitTree": {
-      g.add(trunk(3.1));
-      g.add(texCanopy(3.9, 0, 5.4, 0, 0.78, seed));
-      dots(g, 0, 5.4, 0, 3.9, "#d96f32", 0.3, 7, 41);
+      const trunkH = Math.min(3.4, Math.max(2.4, d * 0.22));
+      const ends = growTrunk(g, {
+        h: trunkH,
+        r: 0.32,
+        branches: 5,
+        reach: R * 0.48,
+        rise: R * 0.22,
+        seed,
+        color: BARK_C,
+      });
+      const lobes = addCanopyCluster(g, {
+        c: v3(0, trunkH + R * 0.3, 0),
+        rx: R * 0.99,
+        ry: R * 0.48,
+        rz: R * 0.99,
+        lobes: 9,
+        seed,
+        tint,
+        anchors: ends,
+      });
+      placeFruit(g, lobes, 11, 0.27, ["#d96f32", "#c93a2e"], seed + 21);
       break;
     }
     case "grapeVine": {
-      for (const side of [-1, 1]) {
-        g.add(
-          mesh(
-            new THREE.CylinderGeometry(0.09, 0.09, 2.3, 6),
-            "#7a6248",
-            side * 2.4,
-            1.15,
-            0,
-          ),
-        );
-      }
-      const bar = mesh(
-        new THREE.CylinderGeometry(0.07, 0.07, 5, 6),
-        "#7a6248",
-        0,
-        2.15,
-        0,
-      );
-      bar.rotation.z = Math.PI / 2;
-      g.add(bar);
-      const hedge = canopy(1, "#3a7d33", 0, 1.55, 0);
-      hedge.scale.set(2.9, 0.95, 1.05);
-      g.add(hedge);
+      buildGrape(g, d, seed);
       break;
     }
     case "berryBush": {
-      g.add(texCanopy(d / 2, 0, d / 2 + 0.35, 0, 0.78, seed));
-      dots(g, 0, d / 2 + 0.35, 0, d / 2, "#5b3a8a", 0.17, 8, 97);
+      const fruitColor = plantType.includes("Raspberry")
+        ? "#c93a5e"
+        : plantType.includes("Blackberry")
+          ? "#46325e"
+          : plantType.includes("Blueberry")
+            ? "#5468a8"
+            : "#7a3a6e";
+      buildBush(g, {
+        d,
+        seed,
+        plantType,
+        fruit: { colors: [fruitColor], size: 0.15, count: 12 },
+      });
       break;
     }
     case "roseHybridTea": {
@@ -1693,152 +2330,215 @@ function buildPlant(
       break;
     }
     case "shrub": {
-      g.add(texCanopy(d / 2, 0, d / 2 + 0.3, 0, 0.78, seed));
+      buildBush(g, { d, seed, plantType });
       break;
     }
     case "squash":
     case "cucumber": {
-      const mound = canopy(d / 2, "#4c8a36", 0, 0.42, 0, 0.34);
-      g.add(mound);
-      g.add(canopy(d / 4, "#57a047", d / 4, 0.5, d / 5, 0.4));
+      // A low vine mat: flattened lobes over a dark core, with a
+      // coarser foliage repeat so the leaves read big.
+      const core = new THREE.Mesh(lobeGeo(Math.abs(seed) % 6), mat(CORE_C, 1));
+      core.position.set(0, 0.2, 0);
+      core.scale.set(R * 0.85, 0.26, R * 0.85);
+      g.add(core);
+      const rand = mulberry32(seed + 4);
+      g.add(lobeMesh(v3(0, 0.36, 0), R * 0.52, 0.45, tint, seed + 1, R * 0.3));
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + rand() * 0.7;
+        g.add(
+          lobeMesh(
+            v3(Math.cos(a) * R * 0.4, 0.3, Math.sin(a) * R * 0.4),
+            R * (0.42 + rand() * 0.12),
+            0.45,
+            tint,
+            seed + 3 + i * 7,
+            R * 0.3,
+          ),
+        );
+      }
       break;
     }
     case "tomato": {
-      g.add(canopy(0.88, "#3a7d33", 0, 0.85, 0, 0.85));
-      dots(g, 0, 0.85, 0, 0.88, "#c93a2e", 0.16, 6, 23);
+      const ends = growStems(g, {
+        count: 4,
+        h: 0.85,
+        reach: 0.4,
+        r: 0.03,
+        seed: seed + 3,
+        color: "#4c7a36",
+      });
+      const lobes = addCanopyCluster(g, {
+        c: v3(0, 1.05, 0),
+        rx: R * 0.98,
+        ry: 0.62,
+        rz: R * 0.98,
+        lobes: 5,
+        seed,
+        tint,
+        anchors: ends,
+      });
+      placeFruit(g, lobes, 7, 0.16, ["#c93a2e"], seed + 21);
       break;
     }
     case "pepper": {
-      g.add(canopy(0.62, "#3f8a36", 0, 0.62, 0, 0.9));
-      dots(g, 0, 0.62, 0, 0.62, "#d96f32", 0.11, 4, 31);
+      const ends = growStems(g, {
+        count: 3,
+        h: 0.5,
+        reach: 0.3,
+        r: 0.025,
+        seed: seed + 3,
+        color: "#4c7a36",
+      });
+      const lobes = addCanopyCluster(g, {
+        c: v3(0, 0.66, 0),
+        rx: R * 0.98,
+        ry: 0.44,
+        rz: R * 0.98,
+        lobes: 4,
+        seed,
+        tint,
+        anchors: ends,
+      });
+      placeFruit(g, lobes, 5, 0.11, ["#d96f32"], seed + 21);
       break;
     }
     case "sunflower": {
-      g.add(mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.7, 6), "#4c8a36", 0, 1.35, 0));
-      const head = mesh(new THREE.SphereGeometry(0.55, 10, 8), "#e8b93a", 0, 2.85, 0);
-      head.scale.z = 0.4;
+      g.add(mesh(new THREE.CylinderGeometry(0.05, 0.075, 2.7, 6), "#4c8a36", 0, 1.35, 0));
+      for (const [fy, fl] of [
+        [1.05, 0.7],
+        [1.65, 2.4],
+      ] as const) {
+        const f = frondMesh(1.0, 0.42, 0.8, "#cfe0bd", fl, 0.95);
+        f.position.set(0, fy, 0);
+        g.add(f);
+      }
+      const head = new THREE.Group();
+      const back = new THREE.Mesh(
+        new THREE.SphereGeometry(0.52, 16, 8, 0, Math.PI * 2, 0, 0.95),
+        mat("#e8b93a", 0.9),
+      );
+      back.geometry.rotateX(Math.PI / 2);
+      back.scale.set(1, 1, 0.35);
+      head.add(back);
+      const face = new THREE.Mesh(
+        new THREE.SphereGeometry(0.31, 14, 8, 0, Math.PI * 2, 0, 0.95),
+        mat("#5a3d27", 0.95),
+      );
+      face.geometry.rotateX(Math.PI / 2);
+      face.scale.set(1, 1, 0.4);
+      face.position.z = 0.1;
+      head.add(face);
+      head.position.set(0, 2.82, 0);
+      head.rotation.set(-0.38, 0.5, 0);
       g.add(head);
-      const center = mesh(new THREE.SphereGeometry(0.3, 8, 6), "#5a3d27", 0, 2.85, 0.14);
-      center.scale.z = 0.4;
-      g.add(center);
       break;
     }
     case "corn": {
+      const rand = mulberry32(seed + 6);
       for (const [ox, oz] of [
         [0, 0],
         [0.42, 0.2],
         [-0.38, 0.28],
       ] as const) {
         g.add(
-          mesh(
-            new THREE.CylinderGeometry(0.045, 0.06, 3.3, 5),
+          tubeAlong(
+            [v3(ox, -0.05, oz), v3(ox * 1.12, 1.7, oz * 1.12), v3(ox * 1.3, 3.3, oz * 1.3)],
+            0.05,
+            0.028,
             "#6f9c3a",
-            ox,
-            1.65,
-            oz,
           ),
         );
-        g.add(canopy(0.34, "#83ae48", ox, 3.35, oz, 1.15));
+        for (let k = 0; k < 4; k++) {
+          const f = frondMesh(
+            1.15,
+            0.3,
+            0.9,
+            "#cfe0b8",
+            rand() * Math.PI * 2,
+            0.65 + rand() * 0.5,
+          );
+          f.position.set(ox * 1.15, 1.15 + k * 0.62, oz * 1.15);
+          g.add(f);
+        }
+        const tassel = new THREE.Mesh(
+          new THREE.ConeGeometry(0.07, 0.42, 5),
+          mat("#c9b458", 1),
+        );
+        tassel.position.set(ox * 1.3, 3.5, oz * 1.3);
+        g.add(tassel);
       }
       break;
     }
     case "flower": {
-      g.add(canopy(0.42, "#47913c", 0, 0.36, 0, 0.8));
-      dots(g, 0, 0.48, 0, 0.45, "#c95d8a", 0.13, 6, 71);
+      growStems(g, {
+        count: 3,
+        h: 0.38,
+        reach: 0.2,
+        r: 0.02,
+        seed: seed + 3,
+        color: "#4c7a36",
+      });
+      const lobes: Lobe[] = [];
+      for (const [lx, lz] of [
+        [0, 0],
+        [0.22, 0.14],
+        [-0.2, 0.16],
+      ] as const) {
+        const c = v3(lx, 0.44, lz);
+        g.add(lobeMesh(c, 0.32, 0.7, tint, seed + lobes.length * 7));
+        lobes.push({ c, rx: 0.32, ry: 0.22, rz: 0.32 });
+      }
+      placeFlowerHeads(g, lobes, 6, 0.17, ["#c95d8a", "#e8b93a", "#f4efe3"], seed + 23);
       break;
     }
     case "herb": {
-      g.add(mesh(new THREE.ConeGeometry(0.5, 0.85, 8), "#47913c", 0, 0.42, 0));
-      g.add(canopy(0.3, "#57a047", 0, 0.8, 0, 0.8));
+      addCanopyCluster(g, {
+        c: v3(0, 0.34, 0),
+        rx: R,
+        ry: 0.3,
+        rz: R,
+        lobes: 3,
+        seed,
+        tint,
+        leafR: R * 0.5,
+      });
       break;
     }
     case "bloomShrub": {
-      g.add(texCanopy(d / 2, 0, d / 2 + 0.3, 0, 0.78, seed));
-      dots(g, 0, d / 2 + 0.3, 0, d / 2, "#ece7da", 0.17, 8, 61);
+      const flowerColors = plantType.includes("Azalea")
+        ? ["#e0688f", "#d94f70"]
+        : ["#f4efe3"];
+      buildBush(g, {
+        d,
+        seed,
+        plantType,
+        flowers: { colors: flowerColors, size: 0.34, count: 9 },
+        treeForm: plantType.includes("Tree Form"),
+      });
       break;
     }
     case "grass": {
-      const h = Math.max(1.6, d * 0.9);
-      g.add(canopy(d / 2.6, "#557d31", 0, 0.3, 0, 0.5));
-      for (let k = 0; k < 7; k++) {
-        const a = (k / 7) * Math.PI * 2;
-        const blade = mesh(
-          new THREE.ConeGeometry(0.09, h, 5),
-          k % 2 ? "#67963c" : "#598636",
-          Math.cos(a) * d * 0.16,
-          h / 2,
-          Math.sin(a) * d * 0.16,
-        );
-        blade.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38);
-        g.add(blade);
-      }
-      g.add(mesh(new THREE.ConeGeometry(0.1, h * 1.15, 5), "#67963c", 0, (h * 1.15) / 2, 0));
+      buildGrass(g, plantType, d, seed);
       break;
     }
     case "evergreen": {
-      const h = Math.max(1.8, d * 1.1);
-      g.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.7, 6), "#5a4230", 0, 0.35, 0));
-      g.add(mesh(new THREE.ConeGeometry(d / 2, h * 0.62, 8), "#2c5a2e", 0, 0.5 + h * 0.31, 0));
-      g.add(mesh(new THREE.ConeGeometry(d / 3.2, h * 0.5, 8), "#336633", 0, 0.5 + h * 0.62, 0));
+      buildEvergreen(g, plantType, d, seed);
       break;
     }
     case "palm": {
-      g.add(mesh(new THREE.CylinderGeometry(0.14, 0.22, 4.4, 7), "#7a6248", 0, 2.2, 0));
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2;
-        const frond = canopy(
-          1.5,
-          k % 2 ? "#3f8a3a" : "#357a32",
-          Math.cos(a) * 1.35,
-          4.75,
-          Math.sin(a) * 1.35,
-          0.3,
-        );
-        frond.scale.x = 1.5;
-        g.add(frond);
-      }
-      g.add(canopy(0.7, "#478f3e", 0, 4.45, 0, 0.7));
+      buildPalm(g, d, seed);
       break;
     }
     case "cactus": {
-      g.add(mesh(new THREE.CylinderGeometry(0.62, 0.45, 0.7, 10), "#a15c38", 0, 0.35, 0));
-      g.add(mesh(new THREE.CylinderGeometry(0.26, 0.3, 1.7, 8), "#3e7d3a", 0, 1.55, 0));
-      g.add(mesh(new THREE.SphereGeometry(0.26, 8, 6), "#3e7d3a", 0, 2.4, 0));
-      const arm = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.8, 6), "#3e7d3a", 0.42, 1.55, 0);
-      g.add(arm);
+      buildCactus(g, d, seed);
       break;
     }
     case "aloe": {
-      g.add(mesh(new THREE.CylinderGeometry(0.55, 0.4, 0.6, 10), "#a15c38", 0, 0.3, 0));
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2;
-        const leaf = mesh(
-          new THREE.ConeGeometry(0.13, 1.05, 5),
-          k % 2 ? "#4d8a52" : "#437a47",
-          Math.cos(a) * 0.22,
-          0.95,
-          Math.sin(a) * 0.22,
-        );
-        leaf.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
-        g.add(leaf);
-      }
-      g.add(mesh(new THREE.ConeGeometry(0.14, 1.25, 5), "#4d8a52", 0, 1.1, 0));
+      buildAloe(g, d, seed);
       break;
     }
     case "fern": {
-      g.add(canopy(0.5, "#2f7031", 0, 0.28, 0, 0.55));
-      for (let k = 0; k < 7; k++) {
-        const a = (k / 7) * Math.PI * 2;
-        const frond = mesh(
-          new THREE.ConeGeometry(0.07, 1.5, 4),
-          k % 2 ? "#3c8540" : "#347a38",
-          Math.cos(a) * 0.3,
-          0.62,
-          Math.sin(a) * 0.3,
-        );
-        frond.rotation.set(Math.sin(a) * 0.65, 0, -Math.cos(a) * 0.65);
-        g.add(frond);
-      }
+      buildFern(g, d, seed);
       break;
     }
     case "board": {
@@ -1872,11 +2572,29 @@ function buildPlant(
       break;
     }
     default: {
-      g.add(canopy(Math.max(0.5, d / 2), "#3e7a2e", 0, d / 2 + 0.3, 0));
+      const ends = growStems(g, {
+        count: 3,
+        h: d * 0.3,
+        reach: R * 0.35,
+        r: 0.04,
+        seed: seed + 3,
+        color: BARK_C,
+      });
+      addCanopyCluster(g, {
+        c: v3(0, d * 0.55, 0),
+        rx: R * 0.95,
+        ry: d * 0.34,
+        rz: R * 0.95,
+        lobes: 5,
+        seed,
+        tint,
+        anchors: ends,
+      });
     }
   }
   return g;
 }
+
 
 // --- the view ---------------------------------------------------------------
 
