@@ -13,6 +13,10 @@ export interface Placement {
   y: number;
   rot: number;
   groupId: string | null;
+  /** Stored footprint (feet) for resizable components (the Raised
+      Bed); null = the catalog def's footprint. */
+  w: number | null;
+  d: number | null;
 }
 
 export interface TerrainTile {
@@ -143,6 +147,7 @@ export const COMPONENT_MAP: Record<string, { type: string }> =
       "Arch Trellis",
       "Brick Ring",
       "Light Pole",
+      "Raised Bed",
     ].map((type) => [type, { type }]),
   );
 
@@ -154,6 +159,7 @@ export const TERRAIN_TYPES = [
   "Pine Bark",
   "Black Mulch",
   "Brown Mulch",
+  "Soil",
   "Bermuda",
   "Clover",
 ] as const;

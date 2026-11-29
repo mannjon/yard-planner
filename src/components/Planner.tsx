@@ -42,6 +42,10 @@ interface PlacementRow {
   y: number;
   rot: number;
   groupId: number | null;
+  /** Stored footprint in feet for resizable components (the Raised
+      Bed); null = the def's footprint. */
+  w: number | null;
+  d: number | null;
 }
 
 /** A painted terrain tile in the planner's own terms (lowercase keys). */
@@ -82,6 +86,7 @@ const TERRAIN_TO_API: Record<string, string> = {
   pineBark: "Pine Bark",
   blackMulch: "Black Mulch",
   brownMulch: "Brown Mulch",
+  soil: "Soil",
   bermuda: "Bermuda",
   clover: "Clover",
 };
@@ -92,6 +97,7 @@ const TERRAIN_FROM_API: Record<string, string> = {
   "Pine Bark": "pineBark",
   "Black Mulch": "blackMulch",
   "Brown Mulch": "brownMulch",
+  Soil: "soil",
   Bermuda: "bermuda",
   Clover: "clover",
 };
@@ -116,6 +122,8 @@ interface LayoutResponse {
     y: number;
     rot: number;
     groupId: string | null;
+    w: number | null;
+    d: number | null;
   }>;
   terrain: Array<{ x: number; y: number; type: string }>;
   wires: Array<{
@@ -142,6 +150,8 @@ async function fetchLayout(): Promise<YardState> {
       y: p.y,
       rot: p.rot,
       groupId: groupIdFromApi(p.groupId),
+      w: p.w ?? null,
+      d: p.d ?? null,
     })),
     terrain: data.terrain.map((t) => ({
       x: t.x,
@@ -330,6 +340,131 @@ function inLot(x: number, y: number): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// The Raised Bed's resize geometry. A placement's local frame (the one
+// its rendered <g> draws in, and the one the two-pointer rotation math
+// above uses): local +x runs toward the bed's east edge, local +y
+// toward its south edge, and a world offset (dx, dy) from the center
+// maps to local (lx, ly) by
+//   lx = dx·cos(rot) − dy·sin(rot)
+//   ly = −dx·sin(rot) − dy·cos(rot)
+// so the local axes as world unit vectors are
+//   ax = (cos rot, −sin rot)   (toward the east edge)
+//   ay = (−sin rot, −cos rot)  (toward the south edge)
+// A resize is computed entirely from the bed's state at drag start
+// plus the pointer's current world position: the dragged edge follows
+// the pointer snapped to whole feet (beds size in whole tiles, 1 ft
+// minimum per side) and the opposite edge — the anchor — never moves,
+// so the center shifts along the resized axis by half the size change.
+// ---------------------------------------------------------------------------
+
+/** How close (feet, in bed-local coordinates) a press on a FOCUSED bed
+    must land to an edge for the press to resize from that edge
+    instead of moving the bed. */
+const BED_EDGE_ZONE = 0.35;
+
+type BedEdge = "e" | "w" | "n" | "s";
+
+interface BedStart {
+  x: number;
+  y: number;
+  rot: number;
+  w: number;
+  d: number;
+}
+
+/** A world point in the bed's local frame (feet from its center). */
+function bedLocal(
+  b: { x: number; y: number; rot: number },
+  wx: number,
+  wy: number,
+): { lx: number; ly: number } {
+  const rad = (b.rot * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const dx = wx - b.x;
+  const dy = wy - b.y;
+  return { lx: dx * c - dy * s, ly: -dx * s - dy * c };
+}
+
+/** The edge a press at local (lx, ly) grabs, or null when the press
+    is interior (a move). The press may sit up to BED_EDGE_ZONE
+    outside the footprint (the rendered hit area extends that far);
+    at a corner the closer edge wins. */
+function bedEdgeAt(w: number, d: number, lx: number, ly: number): BedEdge | null {
+  let best: BedEdge | null = null;
+  let bestDist = BED_EDGE_ZONE;
+  const consider = (edge: BedEdge, dist: number, along: number, alongMax: number) => {
+    if (along <= alongMax + BED_EDGE_ZONE && dist <= bestDist) {
+      best = edge;
+      bestDist = dist;
+    }
+  };
+  consider("e", Math.abs(lx - w / 2), Math.abs(ly), d / 2);
+  consider("w", Math.abs(lx + w / 2), Math.abs(ly), d / 2);
+  consider("s", Math.abs(ly - d / 2), Math.abs(lx), w / 2);
+  consider("n", Math.abs(ly + d / 2), Math.abs(lx), w / 2);
+  return best;
+}
+
+/** The bed geometry while `edge` is dragged to the world point
+    (wx, wy): size snapped to whole feet, anchor edge fixed. */
+function bedResizeGeometry(
+  start: BedStart,
+  edge: BedEdge,
+  wx: number,
+  wy: number,
+): { x: number; y: number; w: number; d: number } {
+  const rad = (start.rot * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const ax = { x: c, y: -s };
+  const ay = { x: -s, y: -c };
+  const { lx, ly } = bedLocal(start, wx, wy);
+  let { x, y, w, d } = start;
+  if (edge === "e" || edge === "w") {
+    const half = start.w / 2;
+    const raw = edge === "e" ? lx + half : half - lx;
+    w = Math.max(1, Math.round(raw));
+    // Anchor: the opposite edge's center, fixed in world.
+    const aOff = edge === "e" ? -half : half;
+    const dir = edge === "e" ? 1 : -1;
+    x = start.x + ax.x * aOff + ax.x * dir * (w / 2);
+    y = start.y + ax.y * aOff + ax.y * dir * (w / 2);
+  } else {
+    const half = start.d / 2;
+    const raw = edge === "s" ? ly + half : half - ly;
+    d = Math.max(1, Math.round(raw));
+    const aOff = edge === "s" ? -half : half;
+    const dir = edge === "s" ? 1 : -1;
+    x = start.x + ay.x * aOff + ay.x * dir * (d / 2);
+    y = start.y + ay.y * aOff + ay.y * dir * (d / 2);
+  }
+  return { x, y, w, d };
+}
+
+/** True when all four corners of a bed geometry sit inside the
+    parcel — a resize stops at the last geometry for which this
+    holds, so a bed can never be dragged out of the lot. */
+function bedCornersInLot(
+  rot: number,
+  g: { x: number; y: number; w: number; d: number },
+): boolean {
+  const rad = (rot * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const ax = { x: c, y: -s };
+  const ay = { x: -s, y: -c };
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const px = g.x + ax.x * sx * (g.w / 2) + ay.x * sy * (g.d / 2);
+      const py = g.y + ax.y * sx * (g.w / 2) + ay.y * sy * (g.d / 2);
+      if (!inLot(px, py)) return false;
+    }
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Paintable ground terrain. Dirt is the default ground and is never
 // stored — painting dirt erases a tile back to it. Every terrain's SVG
 // pattern (defined in the canvas <defs>) is filled with its watercolor
@@ -345,6 +480,7 @@ const TERRAINS = [
   { key: "pineBark", label: "Pine Bark", base: "#503018", pattern: "pineBarkTex" },
   { key: "blackMulch", label: "Black Mulch", base: "#201913", pattern: "blackMulchTex" },
   { key: "brownMulch", label: "Brown Mulch", base: "#6e4a2a", pattern: "brownMulchTex" },
+  { key: "soil", label: "Soil", base: "#3a2312", pattern: "soilTex" },
   { key: "bermuda", label: "Bermuda", base: "#6f9c3a", pattern: "bermudaTex" },
   { key: "clover", label: "Clover", base: "#2e6b2a", pattern: "cloverTex" },
 ] as const;
@@ -497,6 +633,10 @@ interface Transform {
   x: number;
   y: number;
   rot: number;
+  /** In-flight footprint override (a Raised Bed mid-resize); absent
+      everywhere else — the placement row's w / d (or the def's) rule. */
+  w?: number;
+  d?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -622,6 +762,29 @@ type OneGesture =
       held: boolean;
     }
   | {
+      kind: "resize";
+      id: number;
+      plantId: number;
+      /** The edge being dragged, in the bed's local axes. */
+      edge: BedEdge;
+      /** The bed's state at drag start. Every move recomputes the
+          geometry from this plus the pointer, so the anchored edge
+          cannot drift no matter how the drag wanders. */
+      start: BedStart;
+      /** The current geometry — also the LAST VALID one: a move whose
+          corners would leave the parcel is refused, so the drag
+          stops here instead of following the pointer out of the lot. */
+      cur: { x: number; y: number; w: number; d: number };
+      /** Press start in client px — only used to cancel the pending
+          press-and-hold once the finger has clearly travelled. */
+      startX: number;
+      startY: number;
+      moved: boolean;
+      /** Set once a press-and-hold fires: the press becomes a
+          highlight / ungroup toggle instead of a resize. */
+      held: boolean;
+    }
+  | {
       kind: "press";
       id: number;
       plantId: number;
@@ -732,6 +895,95 @@ function UShapeArt({
       <rect x={2 - s} y={-2} width={s} height={s} {...block} />
       <rect x={-2} y={2 - s} width={s} height={s} {...block} />
       <rect x={2 - s} y={2 - s} width={s} height={s} {...block} />
+    </>
+  );
+}
+
+/**
+ * The Raised Bed drawn in plan, in local feet centered on the
+ * placement (local +y = south): a perimeter frame of 2x6 boards ON
+ * EDGE (1.5" thick in plan) around soil — the Soil terrain painting
+ * (the soilTex pattern) over its base color — with a small paver-gray
+ * post square at each corner, like the real construction. Drawn at
+ * the bed's CURRENT size (w × d from the placement / live resize).
+ */
+function RaisedBedArt({
+  w,
+  d,
+  frameFill,
+  frameRing,
+  sel,
+}: {
+  w: number;
+  d: number;
+  frameFill: string;
+  frameRing: string;
+  sel: boolean;
+}) {
+  const paver = plantByType("Paver");
+  const t = 0.125; // board thickness (1.5"), feet
+  const hw = w / 2;
+  const hh = d / 2;
+  const post = 0.3; // corner post square, feet
+  const sw = sel ? 0.06 : 0.035;
+  const board = { fill: frameFill };
+  const block = {
+    fill: paver.fill ?? "rgba(148, 138, 128, 0.65)",
+    stroke: paver.ring ?? "#e6ded2",
+    strokeWidth: sw,
+  };
+  return (
+    <>
+      {/* Soil interior, inset by the frame thickness. */}
+      <rect
+        x={-hw + t}
+        y={-hh + t}
+        width={Math.max(0, w - 2 * t)}
+        height={Math.max(0, d - 2 * t)}
+        fill="url(#soilTex)"
+      />
+      {/* Frame: four board strips around the perimeter. */}
+      <rect x={-hw} y={-hh} width={w} height={t} {...board} />
+      <rect x={-hw} y={hh - t} width={w} height={t} {...board} />
+      <rect x={-hw} y={-hh + t} width={t} height={Math.max(0, d - 2 * t)} {...board} />
+      <rect x={hw - t} y={-hh + t} width={t} height={Math.max(0, d - 2 * t)} {...board} />
+      {/* Frame outlines: outer rim + the soil-side edge of the boards. */}
+      <rect
+        x={-hw}
+        y={-hh}
+        width={w}
+        height={d}
+        fill="none"
+        stroke={frameRing}
+        strokeWidth={sw}
+      />
+      <rect
+        x={-hw + t}
+        y={-hh + t}
+        width={Math.max(0, w - 2 * t)}
+        height={Math.max(0, d - 2 * t)}
+        fill="none"
+        stroke={frameRing}
+        strokeWidth={sw * 0.8}
+      />
+      {/* Corner posts: a paver-gray square centered on each corner. */}
+      {(
+        [
+          [-hw, -hh],
+          [hw, -hh],
+          [-hw, hh],
+          [hw, hh],
+        ] as const
+      ).map(([px, py], i) => (
+        <rect
+          key={i}
+          x={px - post / 2}
+          y={py - post / 2}
+          width={post}
+          height={post}
+          {...block}
+        />
+      ))}
     </>
   );
 }
@@ -878,7 +1130,13 @@ export default function Planner({ email }: { email: string }) {
   // stamp mode still pans — tap vs drag stay distinct via the pan
   // gesture's existing movement threshold. Nothing is ever selected
   // while stamping.
-  const [stamp, setStamp] = useState<{ type: string; rot: number } | null>(
+  const [stamp, setStamp] = useState<{
+    type: string;
+    rot: number;
+    /** A resizable component stamps at the size it was placed with. */
+    w?: number | null;
+    d?: number | null;
+  } | null>(
     null,
   );
   // Light Wire tool: wire mode is session-only (never persisted).
@@ -1135,7 +1393,14 @@ export default function Planner({ email }: { email: string }) {
 
   const patchPlacement = async (
     id: number,
-    fields: Partial<{ x: number; y: number; rot: number; groupId: string | null }>,
+    fields: Partial<{
+      x: number;
+      y: number;
+      rot: number;
+      groupId: string | null;
+      w: number | null;
+      d: number | null;
+    }>,
   ) => {
     const r = await fetch(`/api/placements/${id}`, {
       method: "PATCH",
@@ -1151,9 +1416,15 @@ export default function Planner({ email }: { email: string }) {
       x: number;
       y: number;
       rot?: number;
+      /** Stored footprint for a resizable component created at a
+          size (a stamped Raised Bed); null = the def's footprint. */
+      w?: number | null;
+      d?: number | null;
     }) => {
       const tempId = tempIdRef.current--;
       const rot = args.rot ?? 0;
+      const w = args.w ?? null;
+      const d = args.d ?? null;
       applyData((cur) => ({
         ...cur,
         placements: [
@@ -1165,6 +1436,8 @@ export default function Planner({ email }: { email: string }) {
             y: args.y,
             rot,
             groupId: null,
+            w,
+            d,
           },
         ],
       }));
@@ -1178,6 +1451,8 @@ export default function Planner({ email }: { email: string }) {
               x: args.x,
               y: args.y,
               rot,
+              w,
+              d,
             }),
           });
           if (!r.ok) throw saveFailed(r.status);
@@ -1195,6 +1470,33 @@ export default function Planner({ email }: { email: string }) {
             placements: cur.placements.filter((p) => p.id !== tempId),
           }));
           onSaveError(e);
+        }
+      })();
+    },
+  };
+  /** A finished bed resize: the bed's new center AND size land in one
+      PATCH — the same update route a move uses, extended with w / d. */
+  const resizeMutation = {
+    mutate: (args: { id: number; x: number; y: number; w: number; d: number }) => {
+      applyData((cur) => ({
+        ...cur,
+        placements: cur.placements.map((p) =>
+          p.id === args.id
+            ? { ...p, x: args.x, y: args.y, w: args.w, d: args.d }
+            : p,
+        ),
+      }));
+      void (async () => {
+        try {
+          await patchPlacement(args.id, {
+            x: args.x,
+            y: args.y,
+            w: args.w,
+            d: args.d,
+          });
+        } catch (e) {
+          onSaveError(e);
+          resync();
         }
       })();
     },
@@ -1431,13 +1733,15 @@ export default function Planner({ email }: { email: string }) {
       clientX: number,
       clientY: number,
       rot: number = 0,
+      w: number | null = null,
+      d: number | null = null,
     ): boolean => {
       const world = screenToWorld(clientX, clientY);
       if (!world) return false;
       const x = snapHalf(world[0]);
       const y = snapHalf(world[1]);
       if (!inLot(x, y)) return false;
-      addMutation.mutate({ plantType: type, x, y, rot });
+      addMutation.mutate({ plantType: type, x, y, rot, w, d });
       return true;
     },
     [addMutation, screenToWorld],
@@ -1671,6 +1975,11 @@ export default function Planner({ email }: { email: string }) {
     if (!g) return;
     if (g.kind === "paint") {
       commitStroke();
+    } else if (g.kind === "resize") {
+      // A resize never touched saved state — it lives entirely in
+      // the live override — so dropping the override reverts the bed
+      // to its exact start size and position.
+      setLive({});
     } else if (g.kind === "plant") {
       if (dragRafRef.current != null) {
         cancelAnimationFrame(dragRafRef.current);
@@ -1787,6 +2096,57 @@ export default function Planner({ email }: { email: string }) {
         // A press on the FOCUSED component — the only press that may
         // drag a component (its group unit moves with it).
         setStamp(null);
+        const pDef = plantByType(p.plantType);
+        if (pDef.bed) {
+          // A press on a focused Raised Bed within BED_EDGE_ZONE of
+          // one of its edges RESIZES from that edge (the opposite
+          // edge anchored); a press in its interior falls through to
+          // the move below. The hit test runs in bed-local
+          // coordinates against the bed's live transform, so the
+          // bed's rotation is fully accounted for.
+          const t = liveOf(p);
+          const bw = t.w ?? p.w ?? pDef.w ?? 1;
+          const bd = t.d ?? p.d ?? pDef.h ?? 1;
+          const { lx, ly } = bedLocal(t, world[0], world[1]);
+          const edge = bedEdgeAt(bw, bd, lx, ly);
+          if (edge) {
+            const start: BedStart = {
+              x: t.x,
+              y: t.y,
+              rot: t.rot,
+              w: bw,
+              d: bd,
+            };
+            const g: OneGesture = {
+              kind: "resize",
+              id: e.pointerId,
+              plantId,
+              edge,
+              start,
+              cur: { x: t.x, y: t.y, w: bw, d: bd },
+              startX: e.clientX,
+              startY: e.clientY,
+              moved: false,
+              held: false,
+            };
+            s.one = g;
+            s.mode = "one";
+            // Press-and-hold (~350ms, without moving) highlights the
+            // bed — or pulls it out of its group — exactly as on any
+            // other focused component's press; the resize is given up
+            // (the live override drops, the bed sits at its start).
+            clearHoldTimer();
+            holdTimerRef.current = setTimeout(() => {
+              holdTimerRef.current = null;
+              if (sessionRef.current.one === g && !g.moved) {
+                g.held = true;
+                setLive({});
+                holdToggle(plantId);
+              }
+            }, 350);
+            return;
+          }
+        }
         // Dragging a grouped component drags its whole group with it.
         const members = (
           p.groupId != null
@@ -1988,6 +2348,45 @@ export default function Planner({ email }: { email: string }) {
         setFocusedWireId(null);
         setSelectedId(g.plantId);
       }
+    } else if (g.kind === "resize") {
+      if (g.held) {
+        // The press was a hold (highlight / ungroup toggle) — no
+        // resize; the bed sits exactly at its start size (the live
+        // override was already dropped when the hold fired).
+        setLive({});
+      } else {
+        // The finished geometry is handed to React state in a single
+        // render and saved to the server exactly once — the only save
+        // of the whole drag. A drag that ends where it started saves
+        // nothing.
+        const changed =
+          g.cur.w !== g.start.w ||
+          g.cur.d !== g.start.d ||
+          g.cur.x !== g.start.x ||
+          g.cur.y !== g.start.y;
+        if (changed) {
+          setLive({
+            [g.plantId]: {
+              x: g.cur.x,
+              y: g.cur.y,
+              rot: g.start.rot,
+              w: g.cur.w,
+              d: g.cur.d,
+            },
+          });
+          resizeMutation.mutate({
+            id: g.plantId,
+            x: g.cur.x,
+            y: g.cur.y,
+            w: g.cur.w,
+            d: g.cur.d,
+          });
+        } else {
+          setLive({});
+        }
+      }
+      // Focus is untouched here: the resized bed IS the focused one,
+      // and its focus persists after the resize ends.
     } else if (g.kind === "plant") {
       if (dragRafRef.current != null) {
         cancelAnimationFrame(dragRafRef.current);
@@ -2051,8 +2450,16 @@ export default function Planner({ email }: { email: string }) {
         // Stamp mode: a TAP on empty ground places another copy of
         // the item last placed (same type, same rotation) and stamp
         // mode stays armed for the next tap. Only taps reach here —
-        // a drag already panned via the move handler above.
-        placeAt(stamp.type, e.clientX, e.clientY, stamp.rot);
+        // a drag already panned via the move handler above. A bed
+        // stamps at its current size, like everything else.
+        placeAt(
+          stamp.type,
+          e.clientX,
+          e.clientY,
+          stamp.rot,
+          stamp.w ?? null,
+          stamp.d ?? null,
+        );
       } else {
         // A tap near a wire's curve focuses the wire (and unfocuses
         // any plant); a tap on truly empty ground just deselects —
@@ -2291,6 +2698,39 @@ export default function Planner({ email }: { email: string }) {
         s.deselectPending = true;
       }
       if (dx !== 0 || dy !== 0) translateViewBy(dx, dy);
+      return;
+    }
+    if (g.kind === "resize") {
+      // A bed edge drag: translation of the dragged edge only — the
+      // bed's rotation is never reachable from here. A held press
+      // (highlight toggle) ignores moves, exactly like a held drag.
+      if (g.held) return;
+      // Real finger travel cancels the pending press-and-hold.
+      if (
+        !g.moved &&
+        Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > 6
+      ) {
+        g.moved = true;
+        clearHoldTimer();
+      }
+      const world = screenToWorld(e.clientX, e.clientY);
+      if (!world) return;
+      // The geometry is recomputed from the drag START plus the
+      // pointer, snapped to whole feet with the opposite edge
+      // anchored. A result whose corners would leave the parcel is
+      // refused: the drag stops at the last valid size instead of
+      // following the pointer out of the lot.
+      const next = bedResizeGeometry(g.start, g.edge, world[0], world[1]);
+      if (bedCornersInLot(g.start.rot, next)) g.cur = next;
+      setLive({
+        [g.plantId]: {
+          x: g.cur.x,
+          y: g.cur.y,
+          rot: g.start.rot,
+          w: g.cur.w,
+          d: g.cur.d,
+        },
+      });
       return;
     }
     // Component drag (the FOCUSED component only).
@@ -3069,6 +3509,20 @@ export default function Planner({ email }: { email: string }) {
                   preserveAspectRatio="none"
                 />
               </pattern>
+              <pattern
+                id="soilTex"
+                width="1"
+                height="1"
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width="1" height="1" fill="#3a2312" />
+                <image
+                  href={TERRAIN_TEX["Soil"]}
+                  width="1"
+                  height="1"
+                  preserveAspectRatio="none"
+                />
+              </pattern>
               <clipPath id="lotClip">
                 <polygon points={LOT_POINTS} />
               </clipPath>
@@ -3202,6 +3656,57 @@ export default function Planner({ email }: { email: string }) {
                     touchedGroupId != null && p.groupId === touchedGroupId;
                   const ring = isSel ? "#ffd98a" : (def.ring ?? "#d7ecc0");
                   const fill = def.fill ?? "rgba(43, 92, 40, 0.58)";
+                  if (def.bed) {
+                    // The Raised Bed, at its CURRENT size: the live
+                    // resize override while an edge drag is in flight,
+                    // else the placement's stored w / d, else the
+                    // def's 1×1 starter tile.
+                    const bw = t.w ?? p.w ?? def.w ?? 1;
+                    const bd = t.d ?? p.d ?? def.h ?? 1;
+                    return (
+                      <g
+                        key={p.id}
+                        ref={(el) => {
+                          if (el) plantElsRef.current.set(p.id, el);
+                          else plantElsRef.current.delete(p.id);
+                        }}
+                        data-plant-id={p.id}
+                        transform={`translate(${t.x} ${WORLD_H - t.y}) rotate(${t.rot})`}
+                        style={{ cursor: "grab" }}
+                      >
+                        {/* Fat hit area, inflated by the edge-grab
+                            zone: a press just outside the frame still
+                            lands on the bed, so its edge can be
+                            grabbed to resize. */}
+                        <rect
+                          x={-bw / 2 - BED_EDGE_ZONE}
+                          y={-bd / 2 - BED_EDGE_ZONE}
+                          width={bw + 2 * BED_EDGE_ZONE}
+                          height={bd + 2 * BED_EDGE_ZONE}
+                          fill="transparent"
+                        />
+                        {isHl && (
+                          <rect
+                            x={-bw / 2 - 0.45}
+                            y={-bd / 2 - 0.45}
+                            width={bw + 0.9}
+                            height={bd + 0.9}
+                            fill="none"
+                            stroke="#ff5a3c"
+                            strokeWidth={0.22}
+                            strokeDasharray="0.7 0.45"
+                          />
+                        )}
+                        <RaisedBedArt
+                          w={bw}
+                          d={bd}
+                          frameFill={fill}
+                          frameRing={ring}
+                          sel={isSel || inSelGroup}
+                        />
+                      </g>
+                    );
+                  }
                   const hlRing = (
                     <>
                       {def.w != null && def.h != null ? (

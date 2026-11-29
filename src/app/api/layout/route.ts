@@ -10,8 +10,8 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
   const [placements, wires, terrain, settingsRows] = await Promise.all([
-    query<{ id: number; type: string; x: number; y: number; rot: number; group_id: string | null }>(
-      "SELECT id, type, x, y, rot, group_id FROM placements WHERE user_id = $1 ORDER BY id",
+    query<{ id: number; type: string; x: number; y: number; rot: number; group_id: string | null; w: number | null; d: number | null }>(
+      "SELECT id, type, x, y, rot, group_id, w, d FROM placements WHERE user_id = $1 ORDER BY id",
       [user.id],
     ),
     query<{ id: number; x1: number; y1: number; x2: number; y2: number; h1: number; h2: number }>(
@@ -39,6 +39,8 @@ export async function GET() {
       y: p.y,
       rot: p.rot,
       groupId: p.group_id,
+      w: p.w,
+      d: p.d,
     })),
     terrain,
     wires,

@@ -40,7 +40,7 @@ import { plantByType } from "./plants";
 import {
   CONCRETE_TEX,
   FOLIAGE_TEX,
-  ROSE_BLOOM_TEX,
+  ROSE_MEDALLION_TEX,
   SUNSET_TEX,
   TERRAIN_TEX,
   WOOD_TEX,
@@ -56,6 +56,10 @@ export interface PlacementLike {
   y: number;
   rot: number;
   groupId: number | null;
+  /** Stored footprint in feet for resizable components (the Raised
+      Bed); null/absent = the def's footprint. */
+  w?: number | null;
+  d?: number | null;
 }
 
 export interface TerrainLike {
@@ -99,6 +103,7 @@ const TERRAIN_BASE: Record<string, string> = {
   pineBark: "#452a18",
   blackMulch: "#201913",
   brownMulch: "#6e4a2a",
+  soil: "#3a2312",
   bermuda: "#6f9c3a",
   clover: "#2e6b2a",
 };
@@ -125,12 +130,32 @@ const TERRAIN_NAME_BY_KEY: Record<string, string> = {
   pineBark: "Pine Bark",
   blackMulch: "Black Mulch",
   brownMulch: "Brown Mulch",
+  soil: "Soil",
   bermuda: "Bermuda",
   clover: "Clover",
 };
 
-/** World feet covered by one terrain painting (dirt base + tiles). */
-const TERRAIN_FT = 3;
+/**
+ * World feet covered by one terrain painting, PER TYPE (eighth
+ * pass). One flat repeat for everything was wrong both ways: fine
+ * textures (dirt, grasses, sand) want a SMALL repeat so a close
+ * zoom still has source pixels to show, while chunky textures
+ * (mulches, gravel) want a LARGE repeat so the painting's own
+ * structure can't tile into a visible pattern.
+ */
+const TERRAIN_FT_BY_KEY: Record<string, number> = {
+  dirt: 2,
+  zoysia: 2,
+  bermuda: 2,
+  sand: 2,
+  clover: 2.5,
+  gravel: 2.5,
+  pineBark: 4,
+  blackMulch: 4,
+  brownMulch: 4,
+  soil: 2,
+};
+const TERRAIN_FT_DEFAULT = 3;
 
 const terrainTexByKey = new Map<string, THREE.Texture>();
 let terrainTexStarted = false;
@@ -148,8 +173,13 @@ function ensureTerrainTextures(cb?: () => void): void {
       for (const f of terrainTexReadyCbs) f();
     });
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
+    // Mirrored wrapping (eighth pass): tile UV windows run past
+    // the painting's edges in world space, and plain repeat would
+    // draw the painting's edge pixels as seam lines where windows
+    // cross a border. Mirroring folds the painting back on itself,
+    // so no edge can ever line up into a seam.
+    tex.wrapS = THREE.MirroredRepeatWrapping;
+    tex.wrapT = THREE.MirroredRepeatWrapping;
     tex.anisotropy = plantAniso;
     plantTexRegistry.add(tex);
     terrainTexByKey.set(key, tex);
@@ -268,13 +298,15 @@ function buildGroundCanvas(
  * merged mesh per terrain type present — each stored 1 ft tile is
  * a quad at y = 0.02 (plus polygonOffset) whose UVs sample a
  * world-scale window of that type's painting: 1 painting spans
- * TERRAIN_FT (3) feet, and each tile's window is quarter-turned /
- * mirrored around the tile centre by a seed from its coordinates
- * (the mulberry32-by-coordinates pick the canvas stamps used), so
- * neighbours never align. The painting reaches the GPU at its full
- * 512² — the baked canvas could only ever hand it 16 px per foot,
- * which is what made the ground look like blurry plastic. Photo
- * mode keeps the Top view's 55% translucency over the aerial.
+ * that type's TERRAIN_FT_BY_KEY feet (eighth pass: 2 ft for fine
+ * textures, 4 ft for chunky mulches), and each tile's window is
+ * quarter-turned / mirrored around the tile centre by a seed from
+ * its coordinates (the mulberry32-by-coordinates pick the canvas
+ * stamps used), so neighbours never align. The painting reaches
+ * the GPU at its full 1024² — the baked canvas could only ever
+ * hand it 16 px per foot, which is what made the ground look like
+ * blurry plastic. Photo mode keeps the Top view's 55%
+ * translucency over the aerial.
  * Dirt tiles are never stored (painting dirt erases back to the
  * base ground), and any dirt entry is skipped here regardless.
  */
@@ -292,6 +324,7 @@ function buildTerrainTiles(
   }
   for (const [key, tiles] of byType) {
     const tex = terrainTexture(key);
+    const ft = TERRAIN_FT_BY_KEY[key] ?? TERRAIN_FT_DEFAULT;
     const positions: number[] = [];
     const uvs: number[] = [];
     const indices: number[] = [];
@@ -311,17 +344,17 @@ function buildTerrainTiles(
       );
       // World-scale UV window, rotated/flipped around the tile's
       // centre UV by the seeded pick.
-      const cu = (t.x + 0.5) / TERRAIN_FT;
-      const cv = (-t.y - 0.5) / TERRAIN_FT;
+      const cu = (t.x + 0.5) / ft;
+      const cv = (-t.y - 0.5) / ft;
       const rand = mulberry32(t.x * 7919 + t.y * 104729 + 13);
       const rot = Math.floor(rand() * 4);
       const fx = rand() < 0.5 ? -1 : 1;
       const fy = rand() < 0.5 ? -1 : 1;
       const corners: Array<readonly [number, number]> = [
-        [x0 / TERRAIN_FT, z0 / TERRAIN_FT],
-        [x1 / TERRAIN_FT, z0 / TERRAIN_FT],
-        [x1 / TERRAIN_FT, z1 / TERRAIN_FT],
-        [x0 / TERRAIN_FT, z1 / TERRAIN_FT],
+        [x0 / ft, z0 / ft],
+        [x1 / ft, z0 / ft],
+        [x1 / ft, z1 / ft],
+        [x0 / ft, z1 / ft],
       ];
       for (const [u0, v0] of corners) {
         let du = (u0 - cu) * fx;
@@ -552,6 +585,82 @@ function paverMesh(s: number): THREE.Mesh {
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
+}
+
+/** The Raised Bed's soil surface height: the frame is a 2x6 on edge
+    (BOARD_H = 5.5"), and the soil sits just beneath the rim — its top
+    at 5", a half inch below the frame top. */
+const BED_SOIL_TOP = 5 / 12;
+
+const bedSoilMatCache = new Map<string, THREE.Material[]>();
+/** Materials for a bed's soil box: the Soil painting on top (tiled at
+    the terrain's own world scale — one painting per 2 ft, like the
+    painted soil tiles), dark soil on the sides. BoxGeometry material
+    order: +x, −x, +y (top), −y, +z, −z. */
+function bedSoilMats(iw: number, idp: number): THREE.Material[] {
+  const rx = Math.max(1, Math.round(iw / 2));
+  const ry = Math.max(1, Math.round(idp / 2));
+  const key = `${rx}x${ry}`;
+  let mats = bedSoilMatCache.get(key);
+  if (!mats) {
+    ensureTerrainTextures();
+    const base = terrainTexture("soil");
+    let top: THREE.Material;
+    if (base) {
+      const tex = base.clone();
+      tex.repeat.set(rx, ry);
+      tex.needsUpdate = true;
+      plantTexRegistry.add(tex);
+      top = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
+    } else {
+      top = mat(TERRAIN_BASE.soil!, 1);
+    }
+    const side = mat("#2a1808", 1);
+    mats = [side, side, top, side, side, side];
+    bedSoilMatCache.set(key, mats);
+  }
+  return mats;
+}
+
+/** The Raised Bed at a placement's stored size (w × d feet), in local
+    feet (local +z = south, matching the Top view drawing): four 2x6
+    boards ON EDGE around the perimeter (5.5" tall, 1.5" thick), and
+    the soil as a box inset by the frame thickness whose top sits at
+    5" — just beneath the frame's rim. */
+function buildRaisedBed(w: number, d: number): THREE.Group {
+  const g = new THREE.Group();
+  const t = BOARD_T;
+  // North + south boards run the full width along X.
+  const north = boardMesh(w);
+  north.position.z = -d / 2 + t / 2;
+  g.add(north);
+  const south = boardMesh(w);
+  south.position.z = d / 2 - t / 2;
+  g.add(south);
+  // East + west boards fit between them.
+  const sideLen = Math.max(0.05, d - 2 * t);
+  for (const side of [-1, 1]) {
+    g.add(
+      meshMat(
+        new THREE.BoxGeometry(t, BOARD_H, sideLen),
+        woodMat(sideLen),
+        side * (w / 2 - t / 2),
+        BOARD_H / 2,
+        0,
+      ),
+    );
+  }
+  // Soil: inset by the frame, top at BED_SOIL_TOP.
+  const iw = Math.max(0.05, w - 2 * t);
+  const idp = Math.max(0.05, d - 2 * t);
+  const soil = new THREE.Mesh(
+    new THREE.BoxGeometry(iw, BED_SOIL_TOP, idp),
+    bedSoilMats(iw, idp),
+  );
+  soil.position.set(0, BED_SOIL_TOP / 2, 0);
+  soil.receiveShadow = true;
+  g.add(soil);
+  return g;
 }
 
 /** The U Shape composed from its real pieces, in local feet (open side
@@ -797,9 +906,19 @@ function buildWire(w: WireLike): THREE.Group {
 // gray-lavender (the old crop's warm tan shadows are what turned
 // tinted blooms into beige cinnamon rolls) — oriented so the
 // painted spiral faces out of the canopy (see placeBlooms).
+//
+// Eighth pass (2026-11-28): fidelity, decisively. Every painting
+// re-embedded at 1024² (the 512² embeds left ~170 source pixels
+// across a 1 ft zoom — giant boxes of color); terrain repeats are
+// per-type (2 ft fine, 4 ft chunky) over mirrored wrapping so no
+// seam can draw; Pine Bark repainted irregular (v3); canopy UV
+// poles turned sideways so the foliage no longer swirls into a
+// rosette on every crown, at 1.5x repeat; and blooms are painted
+// MEDALLIONS — shallow caps with planar-projected UVs wearing
+// ROSE_MEDALLION_TEX — not paintings wrapped on spheres.
 
 let foliageTex: THREE.Texture | null = null;
-let roseTex: THREE.Texture | null = null;
+let medallionTex: THREE.Texture | null = null;
 const texReadyCbs: Array<() => void> = [];
 
 // Fifth pass: the paintings sample at the renderer's maximum
@@ -818,9 +937,10 @@ function setPlantAnisotropy(n: number): void {
 /**
  * Loads the two paintings once (base64 data URIs). `cb` fires when
  * a texture image arrives, so the render-on-demand loop can draw a
- * frame once the skins are on. Blooms wear ROSE_BLOOM_TEX — one
- * white rose painted from directly above, cool shadows only — per
- * head, instead of the packed sheet.
+ * frame once the skins are on. Blooms wear ROSE_MEDALLION_TEX —
+ * one white rose painted from directly above, ringed by dark
+ * leaves — as a planar-projected medallion per head (eighth pass;
+ * see bloomCapGeo), instead of a painting wrapped on a sphere.
  */
 function ensurePlantTextures(cb?: () => void): void {
   if (foliageTex) {
@@ -837,24 +957,31 @@ function ensurePlantTextures(cb?: () => void): void {
     for (const f of texReadyCbs.splice(0)) f();
   };
   foliageTex = loader.load(FOLIAGE_TEX, done);
-  roseTex = loader.load(ROSE_BLOOM_TEX, done);
-  for (const t of [foliageTex, roseTex]) {
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = plantAniso;
-    plantTexRegistry.add(t);
-  }
+  medallionTex = loader.load(ROSE_MEDALLION_TEX, done);
+  foliageTex.colorSpace = THREE.SRGBColorSpace;
+  foliageTex.wrapS = THREE.RepeatWrapping;
+  foliageTex.wrapT = THREE.RepeatWrapping;
+  foliageTex.anisotropy = plantAniso;
+  plantTexRegistry.add(foliageTex);
+  // The medallion is sampled once per cap through planar UVs in
+  // [0, 1] — clamped, never repeated.
+  medallionTex.colorSpace = THREE.SRGBColorSpace;
+  medallionTex.wrapS = THREE.ClampToEdgeWrapping;
+  medallionTex.wrapT = THREE.ClampToEdgeWrapping;
+  medallionTex.anisotropy = plantAniso;
+  plantTexRegistry.add(medallionTex);
 }
 
 /**
  * Foliage repeat for a canopy of radius r ft, scaled per canopy so
  * the painted leaves land at ~0.15 ft on a bush of any size (the
  * fourth pass used a flat 2x2 repeat everywhere, ~0.2 ft leaves on
- * a rose bush and far bigger on a shade tree).
+ * a rose bush and far bigger on a shade tree). Eighth pass: repeat
+ * raised 1.5x — leaves land ~0.10 ft, smaller and denser, so a
+ * close zoom still finds ink detail instead of a few giant leaves.
  */
 function foliageRep(r: number): number {
-  return Math.min(24, Math.max(2, Math.round(1.57 * r)));
+  return Math.min(36, Math.max(3, Math.round(1.57 * r * 1.5)));
 }
 
 /** Near-white tints so the painting reads true, varied per bush. */
@@ -894,14 +1021,13 @@ function roseMat(tint: string): THREE.MeshStandardMaterial {
   if (!m) {
     ensurePlantTextures();
     m = new THREE.MeshStandardMaterial({
-      map: roseTex,
+      map: medallionTex,
       color: tint,
       // Sixth pass: a tinted emissive layer under the same painting
       // lifts the color so the painted rose stays vivid under ACES.
-      // Seventh pass: the painting itself is now cool-shadowed
-      // (white petals, gray-lavender folds — no warm tan), so the
-      // tint multiplies true instead of going muddy brown.
-      emissiveMap: roseTex,
+      // The medallion's petals are cool-shadowed white (no warm
+      // tan), so the tint multiplies true instead of going muddy.
+      emissiveMap: medallionTex,
       emissive: tint,
       emissiveIntensity: 0.35,
       roughness: 0.9,
@@ -940,6 +1066,11 @@ function smoothBlobGeo(seed: number): THREE.SphereGeometry {
     const s = 1 + amp * n;
     pos.setXYZ(i, v.x * s, v.y * s, v.z * s);
   }
+  // Eighth pass: turn the sphere a quarter about Z so its UV poles
+  // — where the foliage painting converges into a rosette swirl —
+  // face ±X (sideways, lost in the silhouette) instead of up,
+  // where the swirl sat on every crown like a fingerprint.
+  geo.rotateZ(Math.PI / 2);
   geo.computeVertexNormals();
   smoothGeoCache.set(seed, geo);
   return geo;
@@ -1106,38 +1237,45 @@ function surfaceSpots(
   return spots;
 }
 
-const bloomGeoCache = new Map<number, THREE.SphereGeometry>();
-function bloomGeo(size: number): THREE.SphereGeometry {
+/** Polar angle of the bloom cap: a shallow dome, not a ball. */
+const BLOOM_CAP_THETA = 0.9;
+
+const bloomCapGeoCache = new Map<number, THREE.SphereGeometry>();
+function bloomCapGeo(size: number): THREE.SphereGeometry {
   const key = Math.round(size * 100);
-  let geo = bloomGeoCache.get(key);
+  let geo = bloomCapGeoCache.get(key);
   if (!geo) {
-    geo = new THREE.SphereGeometry(size / 2, 20, 14);
-    // Seventh pass: bake a quarter-turn about Z into the geometry.
-    // On a stock sphere the painting's centre sits on the equator
-    // (local +X) and the UV pinch — where the whole top edge of
-    // the painting converges — sits at the poles; with the old
-    // random rotations that pinch often landed on the visible cap
-    // and read as a swirl-blob. After this turn the painting's
-    // centre faces local +Y and the pinch axis lies along local
-    // X, so placeBlooms can aim the spiral straight out of the
-    // canopy and leave both pinches at the rim, sunk in foliage.
-    geo.rotateZ(Math.PI / 2);
-    bloomGeoCache.set(key, geo);
+    const R = size / 2;
+    geo = new THREE.SphereGeometry(R, 24, 8, 0, Math.PI * 2, 0, BLOOM_CAP_THETA);
+    // Eighth pass: PLANAR-projected UVs. The stock sphere UVs wrap
+    // the painting around the head — pinched at the poles, smeared
+    // at the rim — which is what made every bloom read as a
+    // cauliflower. Instead each vertex samples the medallion
+    // painting by its local x/z, exactly as if the painting were
+    // projected straight down onto the cap: u = x/(2R) + 0.5,
+    // v = z/(2R) + 0.5. The rose sits undistorted at the cap's
+    // centre and the painting's leaf ring lands at the rim, where
+    // it blends into the canopy the cap is sunk into.
+    const pos = geo.getAttribute("position");
+    const uv = geo.getAttribute("uv");
+    for (let i = 0; i < pos.count; i++) {
+      uv.setXY(i, pos.getX(i) / (2 * R) + 0.5, pos.getZ(i) / (2 * R) + 0.5);
+    }
+    bloomCapGeoCache.set(key, geo);
   }
   return geo;
 }
 
 /**
  * Pins `count` rose heads onto the canopy volumes: each is a
- * smooth squashed sphere wearing the single top-down painted rose
- * (ROSE_BLOOM_TEX), tinted with the variety's bloom color (bloom2
- * every third head). Seventh pass orientation: the head's local
- * +Y (the painting's centre, baked in bloomGeo) is aimed along
- * the canopy surface normal — painted spiral facing OUT, UV pinch
- * at the rim — with a random spin about the normal so heads vary,
- * the squash running along the normal to flatten the face against
- * the bush, and a 40%-of-squashed-height sink into the surface.
- * No separate center cup — the painting has its own centers.
+ * shallow spherical CAP wearing the medallion painting
+ * (ROSE_MEDALLION_TEX) through planar-projected UVs, tinted with
+ * the variety's bloom color (bloom2 every third head). The cap's
+ * local +Y is aimed along the canopy surface normal with a random
+ * spin about the normal so heads vary, and the cap is seated so
+ * its rim sits slightly BELOW the canopy surface — the painted
+ * leaf ring at the rim meets the real foliage and the rose dome
+ * rises out of it. No wrapped spheres, no center cup.
  */
 function placeBlooms(
   g: THREE.Group,
@@ -1152,28 +1290,28 @@ function placeBlooms(
   const rand = mulberry32(seed + 101);
   const spots = surfaceSpots(vols, count, seed + 77, clusters);
   const UP = new THREE.Vector3(0, 1, 0);
+  const R = size / 2;
+  // The cap's rim plane sits at local y = R·cos(theta); seat the
+  // sphere centre that far plus a small sink behind the surface
+  // point, so the rim tucks into the foliage and only the dome
+  // (R·(1 − cos theta) ≈ 0.38R tall) shows.
+  const seat = R * Math.cos(BLOOM_CAP_THETA) + R * 0.08;
   spots.forEach((s, k) => {
     const m = new THREE.Mesh(
-      bloomGeo(size),
+      bloomCapGeo(size),
       roseMat(bloom2 && k % 3 === 2 ? bloom2 : bloom),
     );
     // Surface normal: from the volume's centre out to the spot.
     const n = new THREE.Vector3(s.x - s.cx, s.y - s.cy, s.z - s.cz);
     if (n.lengthSq() < 1e-6) n.set(0, 1, 0);
     n.normalize();
-    // Nestle the head 40% of its squashed height INTO the canopy
-    // along the normal, so blooms sit in the foliage instead of
-    // perched on it like potatoes.
-    const sink = size * 0.6 * 0.4;
-    m.position.set(s.x - n.x * sink, s.y - n.y * sink, s.z - n.z * sink);
-    // Spiral out: local +Y along the normal, then a random spin
-    // about the normal. The scale flattens along local Y — i.e.
-    // along the normal — because three.js composes T·R·S.
+    m.position.set(s.x - n.x * seat, s.y - n.y * seat, s.z - n.z * seat);
+    // Rose out: local +Y along the normal, then a random spin
+    // about the normal so no two heads align.
     m.quaternion.setFromUnitVectors(UP, n);
     m.quaternion.premultiply(
       new THREE.Quaternion().setFromAxisAngle(n, rand() * Math.PI * 2),
     );
-    m.scale.set(1, 0.6, 1);
     m.castShadow = false;
     g.add(m);
   });
@@ -1366,7 +1504,11 @@ function buildRose(
 }
 
 
-function buildPlant(plantType: string): THREE.Group {
+function buildPlant(
+  plantType: string,
+  pw?: number | null,
+  pd?: number | null,
+): THREE.Group {
   const def = plantByType(plantType);
   const g = new THREE.Group();
   const d = def.diameter;
@@ -1623,6 +1765,12 @@ function buildPlant(plantType: string): THREE.Group {
       g.add(buildLightPole(hgt));
       break;
     }
+    case "bed": {
+      // The placement's stored size rules; the def's 1×1 starter
+      // tile is only the fallback for a never-resized bed.
+      g.add(buildRaisedBed(pw ?? def.w ?? 1, pd ?? def.h ?? 1));
+      break;
+    }
     default: {
       g.add(canopy(Math.max(0.5, d / 2), "#3e7a2e", 0, d / 2 + 0.3, 0));
     }
@@ -1757,8 +1905,9 @@ export function Yard3D({
       if (disposed) return;
       // Ground: the lot polygon. Dirt mode wears the dirt painting
       // as a REAL repeating texture at world scale (ShapeGeometry
-      // UVs are plan feet, so repeat 1/TERRAIN_FT makes one painting
-      // span 3 ft) — seventh pass: no baked canvas under the dirt.
+      // UVs are plan feet, so repeat 1/TERRAIN_FT_BY_KEY.dirt makes
+      // one painting span 2 ft) — seventh pass: no baked canvas
+      // under the dirt.
       // Photo mode keeps a canvas holding only the aerial over the
       // dirt-brown base. Painted tiles are geometry in both modes.
       const shape = new THREE.Shape();
@@ -1788,7 +1937,8 @@ export function Yard3D({
       } else {
         const dirtTex = terrainTexture("dirt");
         if (dirtTex) {
-          dirtTex.repeat.set(1 / TERRAIN_FT, 1 / TERRAIN_FT);
+          const dirtFt = TERRAIN_FT_BY_KEY.dirt ?? TERRAIN_FT_DEFAULT;
+          dirtTex.repeat.set(1 / dirtFt, 1 / dirtFt);
         }
         groundMat = new THREE.MeshStandardMaterial({
           map: dirtTex,
@@ -1816,7 +1966,7 @@ export function Yard3D({
 
       // Placed components at their real footprint / position / rotation.
       for (const p of placements) {
-        const obj = buildPlant(p.plantType);
+        const obj = buildPlant(p.plantType, p.w, p.d);
         obj.position.set(p.x, 0, -p.y);
         obj.rotation.y = (-p.rot * Math.PI) / 180;
         scene.add(obj);

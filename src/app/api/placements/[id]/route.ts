@@ -24,6 +24,16 @@ export async function PATCH(
   if (Number.isFinite(Number(body?.x))) push("x", Number(body.x));
   if (Number.isFinite(Number(body?.y))) push("y", Number(body.y));
   if (Number.isFinite(Number(body?.rot))) push("rot", Number(body.rot));
+  // Stored footprint (resizable components): an explicit null clears
+  // it back to the def's footprint, a finite number sets it.
+  if (body && "w" in body) {
+    const wv = body.w == null ? null : Number(body.w);
+    if (wv == null || Number.isFinite(wv)) push("w", wv);
+  }
+  if (body && "d" in body) {
+    const dv = body.d == null ? null : Number(body.d);
+    if (dv == null || Number.isFinite(dv)) push("d", dv);
+  }
   if (body && "groupId" in body) {
     push("group_id", typeof body.groupId === "string" ? body.groupId : null);
   }

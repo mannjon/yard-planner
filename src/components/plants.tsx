@@ -46,7 +46,8 @@ export type PlantIconName =
   | "uShape"
   | "archTrellis"
   | "brickRing"
-  | "lightPole";
+  | "lightPole"
+  | "bed";
 
 export interface PlantDef {
   type: string;
@@ -89,6 +90,11 @@ export interface PlantDef {
   /** Composite piece ("uShape" bed section, "archTrellis", "brickRing"):
       drawn from several sub-shapes instead of one filled rect / disc. */
   composite?: "uShape" | "archTrellis" | "brickRing";
+  /** The resizable Raised Bed: placed at its def footprint (1×1 ft),
+      then a FOCUSED bed is resized by dragging any edge (whole feet,
+      the opposite edge anchored). The placement row's own w / d carry
+      its current size; the def's w / h are only the starter tile. */
+  bed?: boolean;
 }
 
 export const PLANTS: PlantDef[] = [
@@ -289,6 +295,23 @@ export const PLANTS: PlantDef[] = [
     fill: "rgba(23, 22, 26, 0.9)",
     ring: "#cfc8b8",
   },
+  // The resizable Raised Bed (added 2026-11-28 at Jonathan's request):
+  // place the 1×1 ft starter tile, focus it, then drag any edge to
+  // expand it over whole tiles — the opposite edge stays anchored.
+  // The frame is 2x6 boards ON EDGE (5.5" tall, 1.5" thick) and the
+  // soil inside sits just beneath the rim (top at 5"). The placement
+  // row's w / d carry the bed's current size once resized.
+  {
+    type: "Raised Bed",
+    diameter: 1,
+    icon: "bed",
+    w: 1,
+    h: 1,
+    bed: true,
+    sizeLabel: "Drag its edges to size",
+    fill: "rgba(146, 102, 54, 0.6)",
+    ring: "#e8cf9f",
+  },
 ];
 
 export function plantByType(type: string): PlantDef {
@@ -425,7 +448,7 @@ const CATEGORY_TYPES: { name: string; types: string[] }[] = [
   },
   {
     name: "Hardscape",
-    types: ["2x6 Board", "Paver", "U Shape", "Arch Trellis", "Brick Ring", "Light Pole"],
+    types: ["2x6 Board", "Paver", "U Shape", "Arch Trellis", "Brick Ring", "Light Pole", "Raised Bed"],
   },
 ];
 
@@ -777,6 +800,18 @@ const GLYPHS: Record<Exclude<PlantIconName, RoseIconName>, ReactNode> = {
       <path d="M15.1 4.9 V6.4" />
       <circle cx="15.1" cy="7.6" r="1.15" fill="#ffb45c" stroke="none" />
       <path d="M7.5 21 H14.5" />
+    </>
+  ),
+  // The Raised Bed from above: a board frame (outer rect) around the
+  // soil (inner rect), with a square post block at each corner.
+  bed: (
+    <>
+      <rect x="4.5" y="4.5" width="15" height="15" />
+      <rect x="7.5" y="7.5" width="9" height="9" />
+      <rect x="3.2" y="3.2" width="3.6" height="3.6" />
+      <rect x="17.2" y="3.2" width="3.6" height="3.6" />
+      <rect x="3.2" y="17.2" width="3.6" height="3.6" />
+      <rect x="17.2" y="17.2" width="3.6" height="3.6" />
     </>
   ),
 };

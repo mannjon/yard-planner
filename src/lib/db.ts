@@ -63,6 +63,13 @@ CREATE TABLE IF NOT EXISTS placements (
 );
 CREATE INDEX IF NOT EXISTS placements_user_idx ON placements(user_id);
 
+-- Resizable components (the Raised Bed) store their own footprint in
+-- feet; NULL means "the catalog def's footprint", which is what every
+-- pre-existing row means. Added as separate ALTERs so databases
+-- created before the columns existed gain them idempotently.
+ALTER TABLE placements ADD COLUMN IF NOT EXISTS w DOUBLE PRECISION;
+ALTER TABLE placements ADD COLUMN IF NOT EXISTS d DOUBLE PRECISION;
+
 CREATE TABLE IF NOT EXISTS terrain_tiles (
   id      SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
