@@ -1,0 +1,51 @@
+# Credits — 3D plant models
+
+The 3D view renders plants from real GLB models in `public/models/`,
+sourced from free model libraries and repacked (meshopt compression,
+WebP textures) for the web. This file is documentation only.
+
+## Poly Haven — CC0
+
+https://polyhaven.com
+
+- ph-island-tree-01.glb
+- ph-island-tree-02.glb
+- ph-island-tree-03.glb
+- ph-tree-small-02.glb
+- ph-jacaranda-tree.glb
+- ph-searsia-lucida.glb
+- ph-quiver-tree-01.glb
+- ph-quiver-tree-02.glb
+- ph-periwinkle.glb
+- ph-leipoldtia-crop.glb
+- ph-shrub-04-crop.glb
+- ph-othonna.glb
+- ph-anthurium-crop.glb
+- ph-celandine-crop.glb
+- ph-nettle-crop.glb
+- ph-grass-medium-01.glb
+- ph-grass-medium-02-crop.glb
+- ph-potted-plant-01.glb
+- ph-potted-plant-02.glb
+- ph-potted-plant-04.glb
+
+## Grab3D — CC0
+
+- grab3d-corn-mature.glb
+- grab3d-barrel-cactus.glb
+
+## Vinish.dev — CC BY 4.0
+
+https://vinish.dev — models used under the Creative Commons
+Attribution 4.0 International license; attribution is given here.
+
+- vinish-pine-tree.glb
+- vinish-italian-cypress.glb
+- vinish-fan-palm.glb
+- vinish-fern.glb
+- vinish-sunflower.glb
+- vinish-tomato-plant.glb
+
+## OpenGameArt — CC0
+
+- oga-grape-vine.glb (grape vine on a post, by Mundo)

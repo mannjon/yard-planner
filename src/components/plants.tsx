@@ -98,9 +98,9 @@ export interface PlantDef {
   /**
    * 3D model key for the Yard3D view: the GLB file (without
    * extension) under public/models/. Assigned from the kind
-   * mapping below the PLANTS table, not per-def. Absent = no
-   * acceptable model exists for the kind (Corn) and the placement
-   * renders nothing in 3D.
+   * mapping below the PLANTS table, not per-def. Present on every
+   * plant def; hardscape defs have none — Yard3D builds those
+   * procedurally instead.
    */
   model?: string;
 }
@@ -322,47 +322,74 @@ export const PLANTS: PlantDef[] = [
   },
 ];
 
-// 3D model assignment (tenth pass, 2026-11-29): every plant kind
-// renders in the 3D view from a real GLB model — see Yard3D.tsx.
-// Sources: Poly Haven photogrammetry models (CC0), Mint library
-// models (CC0), OpenGameArt models (CC0), each repacked to a single
-// compressed GLB in public/models/. Varieties that are genuinely
-// indistinguishable as plants share their kind's model (all Apples
-// the apple tree, all Pears the same tree, every rose the rose
-// bush). Kinds with no acceptable model anywhere in the CC0/CC-BY
-// sources (Corn) get no key and render nothing in 3D.
+// 3D model assignment (eleventh pass, 2026-11-29): every plant
+// kind renders in the 3D view from a real GLB model — see
+// Yard3D.tsx. Sources: Poly Haven photogrammetry scans (CC0),
+// Grab3D (CC0), Vinish.dev (CC BY 4.0 — see CREDITS.md) and the
+// OpenGameArt grape vine (CC0), each repacked to a single
+// compressed GLB in public/models/. The previous pass's Mint
+// library models were rejected as stylized lollipops and are out
+// of the mapping entirely. Fruit trees rotate across six distinct
+// scanned forms (MODEL_BY_TYPE below) so the 17 varieties don't
+// all read as the same tree. Roses share their class's model — a
+// flowering periwinkle scan stands in for the bush/climber
+// classes, because no true rose bush model exists as a free
+// download anywhere. Hardscape defs get no key: Yard3D builds
+// those procedurally.
 const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
-  shadeTree: "island_tree_01",
-  fruitTree: "mint-apple-fruit-tree",
+  shadeTree: "ph-island-tree-01",
+  fruitTree: "ph-island-tree-02",
   grapeVine: "oga-grape-vine",
-  berryBush: "shrub_02",
-  shrub: "shrub_02",
-  roseHybridTea: "periwinkle_plant",
-  roseFloribunda: "periwinkle_plant",
-  roseGrandiflora: "periwinkle_plant",
-  roseShrub: "periwinkle_plant",
-  roseGroundcover: "shrub_sorrel_01",
-  roseClimber: "periwinkle_plant",
-  roseTree: "quiver_tree_02",
-  squash: "anthurium_botany_01",
-  cucumber: "anthurium_botany_01",
-  tomato: "shrub_03",
-  pepper: "celandine_01",
-  sunflower: "mint-yellow-sunflower",
-  flower: "flower_gazania",
-  herb: "nettle_plant",
-  bloomShrub: "periwinkle_plant",
-  grass: "grass_medium_01",
-  evergreen: "mint-blue-spruce-tree",
-  palm: "oga-palm",
-  cactus: "mint-potted-barrel-cactus",
-  aloe: "mint-aloe-vera-plant",
-  fern: "fern_02",
+  berryBush: "ph-othonna",
+  shrub: "ph-shrub-04-crop",
+  roseHybridTea: "ph-periwinkle",
+  roseFloribunda: "ph-periwinkle",
+  roseGrandiflora: "ph-periwinkle",
+  roseShrub: "ph-periwinkle",
+  roseGroundcover: "ph-leipoldtia-crop",
+  roseClimber: "ph-periwinkle",
+  roseTree: "ph-quiver-tree-02",
+  squash: "ph-anthurium-crop",
+  cucumber: "ph-anthurium-crop",
+  tomato: "vinish-tomato-plant",
+  pepper: "ph-celandine-crop",
+  corn: "grab3d-corn-mature",
+  sunflower: "vinish-sunflower",
+  flower: "ph-celandine-crop",
+  herb: "ph-nettle-crop",
+  bloomShrub: "ph-periwinkle",
+  grass: "ph-grass-medium-01",
+  evergreen: "vinish-pine-tree",
+  palm: "vinish-fan-palm",
+  cactus: "grab3d-barrel-cactus",
+  aloe: "ph-potted-plant-04",
+  fern: "vinish-fern",
 };
 const MODEL_BY_TYPE: Record<string, string> = {
-  "Pink Muhly Grass": "grass_medium_02",
-  "Podocarpus — Roman Candle": "mint-italian-cypress-tree",
-  "Tree Form Gardenia": "quiver_tree_02",
+  "Pink Muhly Grass": "ph-grass-medium-02-crop",
+  "Podocarpus — Roman Candle": "vinish-italian-cypress",
+  "Tree Form Gardenia": "ph-quiver-tree-02",
+  // The 17 Fruit Trees, in drawer-category order, rotating across
+  // the six scanned forms by category index mod 6:
+  // [island-tree-02, jacaranda, tree-small-02, searsia-lucida,
+  //  island-tree-03, quiver-tree-01].
+  "Fruit Tree": "ph-island-tree-02",
+  "Apple — Fuji": "ph-jacaranda-tree",
+  "Apple — Gala": "ph-tree-small-02",
+  "Apple — Liberty": "ph-searsia-lucida",
+  "Apple — Pink Lady": "ph-island-tree-03",
+  "Apple — Wolf River": "ph-quiver-tree-01",
+  Apricot: "ph-island-tree-02",
+  "Cherry, Tart — Montmorency": "ph-jacaranda-tree",
+  "Dwarf Red Mulberry": "ph-tree-small-02",
+  "Fuyu Persimmon": "ph-searsia-lucida",
+  Jujube: "ph-island-tree-03",
+  "Peach — Contender": "ph-quiver-tree-01",
+  "Pear — Bartlett": "ph-island-tree-02",
+  "Pear — Moonglow": "ph-jacaranda-tree",
+  "Pear — Shinseiki": "ph-tree-small-02",
+  "Plum — AU Rosa": "ph-searsia-lucida",
+  Pawpaw: "ph-island-tree-03",
 };
 for (const def of PLANTS) {
   def.model = MODEL_BY_TYPE[def.type] ?? MODEL_BY_ICON[def.icon];

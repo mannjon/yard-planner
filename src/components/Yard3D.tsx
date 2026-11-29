@@ -934,46 +934,65 @@ function buildWire(w: WireLike): THREE.Group {
 }
 
 // --- plant system: loaded GLB models -----------------------------------------
-// Tenth pass (2026-11-29): Jonathan's direct order — "100% ABANDON
-// THE CURRENT 3D MODELS AND GET COMPLETELY NEW ONES WITH VERY HIGH
-// FIDELITY... NO MORE FUCKING LOLLIPOP TREES!" Every procedural
-// plant builder (branch tubes, displaced-sphere canopy lobes,
-// painted medallion discs — the whole silhouette-first rebuild) is
-// DELETED here, not layered over. Plants are now real GLTF models,
+// Eleventh pass (2026-11-29): the tenth pass's Mint library models
+// were rejected on sight — the apple tree was a faceted sphere on
+// a stick, a lollipop — so the mapping was re-sourced from
+// scratch and every candidate model was rendered and visually
+// inspected before integration. Plants are real GLTF models,
 // loaded once per kind and cloned per placement:
 //
-// - Trees, shrubs and ground plants: Poly Haven models (CC0) —
-//   photogrammetry-grade geometry with real leaf cards — repacked
-//   into single GLBs (meshopt compression, WebP textures ≤1024px,
-//   aggressive simplification only on the scanned trees).
-// - Apple tree, blue spruce, Italian cypress, sunflower, aloe,
-//   barrel cactus: Mint library models (CC0), repacked the same
-//   way. Several Poly Haven scans are ROWS of plants; those were
+// - Trees, shrubs and ground plants: Poly Haven photogrammetry
+//   scans (CC0) — real geometry with real leaf cards — repacked
+//   into single GLBs (meshopt compression, WebP textures ≤1024px).
+//   Several scans are ROWS or patches of plants; those were
 //   cropped to a single plant (triangle-level crop) so their
 //   proportions stay honest when fitted to a def's footprint.
-// - Palm (Yughues, CC0) and grape vine (Mundo commissions, CC0):
-//   OpenGameArt models converted from OBJ / FBX.
+// - Pine, Italian cypress, fan palm, fern, sunflower, tomato:
+//   Vinish.dev models (CC BY 4.0, see CREDITS.md) — natural-form
+//   stand-ins for kinds with no usable scan (the Poly Haven
+//   conifer scans render as sparse snags; no scanned cypress,
+//   palm or fern was downloadable at all).
+// - Corn and barrel cactus: Grab3D models (CC0).
+// - Grape vine: the OpenGameArt vine (CC0) is retained — it is
+//   still the only vine-with-grapes model that exists.
 //
 // The GLBs live in the app's public/models/ folder and are fetched
 // from MODELS_BASE — binary files cannot travel through the
 // text-only GitHub connector, so they are uploaded to the repo
 // directly; MODELS_BASE is the single switch if they ever move to
-// a CDN. A def's `model` key (plants.tsx) names its file. A kind
-// with no model (Corn — nothing acceptable exists in the CC0/CC-BY
-// sources) renders nothing in 3D: no procedural fallback, by order.
+// a CDN. A def's `model` key (plants.tsx) names its file.
 //
 // Fitting: a clone is uniformly scaled so its canopy width matches
 // the def's diameter (the planning dimension), then ground-anchored
 // (bounding-box min.y → 0) and centred on the placement point.
 // Height-driven kinds fit by height instead (see modelScale):
 // grape vine to a 5.5 ft trellis, palm to 11 ft, tree-form
-// standards to def.h, spruce to 1.3× its spread, sunflower to 6 ft;
-// the apple tree is width-fitted with a height cap.
+// standards to def.h, pine to 1.3× its spread, sunflower to 6 ft,
+// corn to 6.5 ft; the quiver tree used as a fruit-tree form is
+// width-fitted with a height cap. Models whose source bakes a
+// ground slab, soil tile or mound into the geometry are sunk a
+// few inches so the baked edge hides below grade (MODEL_SINK).
 // Each placement gets a deterministic full-circle Y rotation and a
 // ±5% scale jitter (seeded by placement id) so clones of one model
 // don't read as identical stamps.
 
 const MODELS_BASE = "/models";
+
+/**
+ * Per-model sink in feet, applied after ground-anchoring: models
+ * whose source geometry bakes in a ground slab, soil tile or
+ * mound get lowered by this much so the baked edge hides below
+ * grade. Keyed by model key (the GLB file name without
+ * extension). Models not listed sink 0.
+ */
+const MODEL_SINK: Record<string, number> = {
+  "ph-island-tree-03": 0.25,
+  "vinish-tomato-plant": 0.12,
+  "grab3d-corn-mature": 0.1,
+  "grab3d-barrel-cactus": 0.08,
+  "ph-island-tree-01": 0.05,
+  "ph-island-tree-02": 0.05,
+};
 
 interface ModelTemplate {
   scene: THREE.Group;
@@ -1071,19 +1090,24 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
       // One vine section on its post, fitted to trellis height;
       // the width follows (~7 ft of trellis run).
       return byHeight(5.5);
-    case "oga-palm":
+    case "vinish-fan-palm":
       return byHeight(11);
-    case "quiver_tree_02":
+    case "ph-quiver-tree-02":
       // Tree-form standards (tree roses, Tree Form Gardenia):
       // trunk + head, fitted to the standard's height.
       return byHeight(def.h ?? 4.5);
-    case "mint-blue-spruce-tree":
+    case "vinish-pine-tree":
       // Conifer: height is the salient dimension (~1.3× spread).
       return byHeight(def.diameter * 1.3);
-    case "mint-yellow-sunflower":
+    case "vinish-sunflower":
       return byHeight(6);
-    case "mint-apple-fruit-tree":
-      // Width-fit, but capped so the tree never towers past
+    case "grab3d-corn-mature":
+      // A corn stalk's footprint says nothing about its height;
+      // fit to a mature stalk height instead.
+      return byHeight(6.5);
+    case "ph-quiver-tree-01":
+      // Narrow aloe-tree form used as one of the fruit-tree
+      // forms: width-fit, but capped so it never towers past
       // 0.85× its spread (orchard proportions).
       return Math.min(byWidth, byHeight(def.diameter * 0.85));
     default:
@@ -1123,7 +1147,11 @@ function populateModel(
       });
     }
   });
-  clone.position.set(-t.center.x * s, -t.minY * s, -t.center.z * s);
+  clone.position.set(
+    -t.center.x * s,
+    -t.minY * s - (MODEL_SINK[key] ?? 0),
+    -t.center.z * s,
+  );
   clone.scale.setScalar(s);
   const inner = new THREE.Group();
   inner.add(clone);
