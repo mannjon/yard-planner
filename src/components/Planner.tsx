@@ -2405,7 +2405,11 @@ export default function Planner({ email }: { email: string }) {
       key={def.type}
       type="button"
       aria-label={`Drag to place ${def.type}`}
-      className="flex w-full items-center justify-center px-1 py-2"
+      className={
+        def.art
+          ? "flex w-full items-center justify-center"
+          : "flex w-full items-center justify-center px-1 py-2"
+      }
       style={{
         background: "#595959",
         border: "1px solid #bfbfbf",
@@ -2415,14 +2419,33 @@ export default function Planner({ email }: { email: string }) {
       }}
       onPointerDown={(e) => onTilePointerDown(e, def.type)}
     >
-      <PlantIcon
-        icon={def.icon}
-        size={30}
-        color="#f2ecd9"
-        strokeWidth={1.5}
-        bloom={def.bloom}
-        bloom2={def.bloom2}
-      />
+      {def.art ? (
+        // Shokudex illustration fills the tile. pointerEvents none +
+        // draggable false keep the tile's own pointer handling (the
+        // drag-out watcher) exactly as it is for glyph tiles.
+        <img
+          src={def.art}
+          alt=""
+          draggable={false}
+          style={{
+            width: "100%",
+            height: 46,
+            objectFit: "cover",
+            display: "block",
+            borderRadius: 4,
+            pointerEvents: "none",
+          }}
+        />
+      ) : (
+        <PlantIcon
+          icon={def.icon}
+          size={30}
+          color="#f2ecd9"
+          strokeWidth={1.5}
+          bloom={def.bloom}
+          bloom2={def.bloom2}
+        />
+      )}
     </button>
   );
 

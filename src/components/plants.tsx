@@ -72,6 +72,13 @@ export interface PlantDef {
   bloom?: string;
   /** Second bloom color (hex) for bicolor roses. */
   bloom2?: string;
+  /** Stylized illustration reused from the Shokudex (repo
+      mannjon/shokudex): the plant's card-front art there — its
+      `-mature` botanical illustration, or `-render` where the dex
+      uses one (Fuyu Persimmon). Shown on the drawer tile instead of
+      the glyph when present; hotlinked so the art stays in sync
+      with the dex. Present on Shokudex-roster defs only. */
+  art?: string;
   /** Size text shown on the tile / selected panel instead of "N′ spread". */
   sizeLabel?: string;
   /** Plan fill color override (hardscape items). */
@@ -103,36 +110,36 @@ export const PLANTS: PlantDef[] = [
   // plus the landscaping-sun-planner.html set). Diameter is the
   // midpoint of the dex's mature width range in feet; the six
   // sun-planner-only plants use that file's width.
-  { type: "Annabelle Hydrangea", diameter: 5, icon: "bloomShrub" },
-  { type: "Apple — Fuji", diameter: 16.5, icon: "fruitTree" },
-  { type: "Apple — Gala", diameter: 15, icon: "fruitTree" },
-  { type: "Apple — Liberty", diameter: 13.5, icon: "fruitTree" },
-  { type: "Apple — Pink Lady", diameter: 13.5, icon: "fruitTree" },
-  { type: "Apple — Wolf River", diameter: 20, icon: "fruitTree" },
-  { type: "Apricot", diameter: 17.5, icon: "fruitTree" },
-  { type: "Azalea — Jubilee", diameter: 4, icon: "bloomShrub" },
-  { type: "Azalea — White", diameter: 3.5, icon: "bloomShrub" },
-  { type: "Blackberry", diameter: 5, icon: "berryBush" },
-  { type: "Blueberry", diameter: 6, icon: "berryBush" },
-  { type: "Cherry, Tart — Montmorency", diameter: 17.5, icon: "fruitTree" },
-  { type: "Cinnamon Girl", diameter: 3.5, icon: "evergreen" },
-  { type: "Dwarf Red Mulberry", diameter: 8, icon: "fruitTree" },
-  { type: "Fuyu Persimmon", diameter: 22.5, icon: "fruitTree" },
-  { type: "Gardenia", diameter: 5, icon: "bloomShrub" },
-  { type: "Grape — Moon Drop", diameter: 16, icon: "grapeVine" },
-  { type: "Japanese Yew", diameter: 10, icon: "evergreen" },
-  { type: "Jujube", diameter: 15, icon: "fruitTree" },
-  { type: "Pampas Grass", diameter: 5, icon: "grass" },
-  { type: "Peach — Contender", diameter: 13.5, icon: "fruitTree" },
-  { type: "Pear — Bartlett", diameter: 15.5, icon: "fruitTree" },
-  { type: "Pear — Moonglow", diameter: 13.5, icon: "fruitTree" },
-  { type: "Pear — Shinseiki", diameter: 12.5, icon: "fruitTree" },
-  { type: "Pink Muhly Grass", diameter: 2.5, icon: "grass" },
-  { type: "Plum — AU Rosa", diameter: 16.5, icon: "fruitTree" },
-  { type: "Podocarpus — Roman Candle", diameter: 2.5, icon: "evergreen" },
-  { type: "Pringle Dwarf Yew", diameter: 3.5, icon: "evergreen" },
-  { type: "Raspberry", diameter: 4, icon: "berryBush" },
-  { type: "Tree Form Gardenia", diameter: 2.5, icon: "bloomShrub" },
+  { type: "Annabelle Hydrangea", diameter: 5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/hydrangea-annabelle-mature.jpg" },
+  { type: "Apple — Fuji", diameter: 16.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-fuji-mature.jpg" },
+  { type: "Apple — Gala", diameter: 15, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-gala-mature.jpg" },
+  { type: "Apple — Liberty", diameter: 13.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-liberty-mature.jpg" },
+  { type: "Apple — Pink Lady", diameter: 13.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-pinklady-mature.jpg" },
+  { type: "Apple — Wolf River", diameter: 20, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-wolfriver-mature.jpg" },
+  { type: "Apricot", diameter: 17.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apricot-mature.jpg" },
+  { type: "Azalea — Jubilee", diameter: 4, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/azalea-jubilee-mature.jpg" },
+  { type: "Azalea — White", diameter: 3.5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/azalea-white-mature.jpg" },
+  { type: "Blackberry", diameter: 5, icon: "berryBush", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/blackberry-mature.jpg" },
+  { type: "Blueberry", diameter: 6, icon: "berryBush", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/blueberry-mature.jpg" },
+  { type: "Cherry, Tart — Montmorency", diameter: 17.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/cherry-montmorency-mature.jpg" },
+  { type: "Cinnamon Girl", diameter: 3.5, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/cinnamon-girl-mature.jpg" },
+  { type: "Dwarf Red Mulberry", diameter: 8, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/mulberry-dwarf-mature.jpg" },
+  { type: "Fuyu Persimmon", diameter: 22.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/persimmon-render.jpg" },
+  { type: "Gardenia", diameter: 5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/gardenia-mature.jpg" },
+  { type: "Grape — Moon Drop", diameter: 16, icon: "grapeVine", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/grape-moondrop-mature.jpg" },
+  { type: "Japanese Yew", diameter: 10, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/yew-japanese-mature.jpg" },
+  { type: "Jujube", diameter: 15, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/jujube-mature.jpg" },
+  { type: "Pampas Grass", diameter: 5, icon: "grass", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pampas-mature.jpg" },
+  { type: "Peach — Contender", diameter: 13.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/peach-contender-mature.jpg" },
+  { type: "Pear — Bartlett", diameter: 15.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pear-bartlett-mature.jpg" },
+  { type: "Pear — Moonglow", diameter: 13.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pear-moonglow-mature.jpg" },
+  { type: "Pear — Shinseiki", diameter: 12.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pear-shinseiki-mature.jpg" },
+  { type: "Pink Muhly Grass", diameter: 2.5, icon: "grass", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/muhly-pink-mature.jpg" },
+  { type: "Plum — AU Rosa", diameter: 16.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/plum-aurosa-mature.jpg" },
+  { type: "Podocarpus — Roman Candle", diameter: 2.5, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/podocarpus-romancandle-mature.jpg" },
+  { type: "Pringle Dwarf Yew", diameter: 3.5, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/yew-pringle-mature.jpg" },
+  { type: "Raspberry", diameter: 4, icon: "berryBush", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/raspberry-mature.jpg" },
+  { type: "Tree Form Gardenia", diameter: 2.5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/gardenia-tree-mature.jpg" },
   { type: "Pawpaw", diameter: 15, icon: "fruitTree" },
   { type: "Majesty Palm", diameter: 8, icon: "palm" },
   { type: "Croton", diameter: 3, icon: "shrub" },
