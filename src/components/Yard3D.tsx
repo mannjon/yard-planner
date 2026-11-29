@@ -440,6 +440,416 @@ function buildBrickRing(): THREE.Group {
   return g;
 }
 
+
+// --- rose builders (rebuilt 2026-11-28) -------------------------------------
+// The previous rose models were one or a few smooth icosahedron
+// "canopy" balls with tiny dot blooms sprinkled on them — they read
+// as green boulders, not plants. The rebuild follows three rules:
+// foliage is a CLUSTER of many small jittered low-poly blobs in mixed
+// greens (never a single smooth ball), a bush's canopy sits on
+// visible CANES (it never rests on the ground), and blooms are real
+// flower heads — a flattened petal mass with a darker center — sized
+// like actual roses and placed ON the canopy surface.
+
+const ROSE_GREENS = ["#2c5f20", "#356b24", "#407a2a"];
+const CANE_C = "#5f6b35";
+
+const flatMatCache = new Map<string, THREE.MeshStandardMaterial>();
+function flatMat(color: string): THREE.MeshStandardMaterial {
+  let m = flatMatCache.get(color);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.95,
+      metalness: 0,
+      flatShading: true,
+    });
+    flatMatCache.set(color, m);
+  }
+  return m;
+}
+
+/** Darkens (f < 1) a #rrggbb color — used for bloom centers. */
+function shade(hex: string, f: number): string {
+  const parts = [1, 3, 5].map((i) =>
+    Math.max(
+      0,
+      Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)),
+    ),
+  );
+  return `#${parts.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * One foliage blob: a detail-0 icosahedron whose vertices are
+ * jittered (identical positions jitter identically, so faces stay
+ * joined) — rough, flat-shaded, organic. Never smooth.
+ */
+function blob(
+  r: number,
+  color: string,
+  seed: number,
+  x = 0,
+  y = 0,
+  z = 0,
+  squash = 1,
+): THREE.Mesh {
+  const rand = mulberry32(seed);
+  const geo = new THREE.IcosahedronGeometry(r, 0);
+  const pos = geo.getAttribute("position");
+  const seen = new Map<string, [number, number, number]>();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const key = `${v.x.toFixed(3)}|${v.y.toFixed(3)}|${v.z.toFixed(3)}`;
+    let off = seen.get(key);
+    if (!off) {
+      off = [
+        (rand() - 0.5) * 0.42 * r,
+        (rand() - 0.5) * 0.42 * r,
+        (rand() - 0.5) * 0.42 * r,
+      ];
+      seen.set(key, off);
+    }
+    pos.setXYZ(i, v.x + off[0], v.y + off[1], v.z + off[2]);
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, flatMat(color));
+  m.position.set(x, y, z);
+  m.scale.y = squash;
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+interface Vol {
+  cx: number;
+  cy: number;
+  cz: number;
+  rx: number;
+  ry: number;
+  rz: number;
+}
+
+/** Fills the given canopy volumes with a cluster of jittered blobs. */
+function foliage(
+  g: THREE.Group,
+  vols: Vol[],
+  count: number,
+  seed: number,
+  squash = 1,
+) {
+  const rand = mulberry32(seed);
+  for (let i = 0; i < count; i++) {
+    const vol = vols[Math.floor(rand() * vols.length)]!;
+    const theta = rand() * Math.PI * 2;
+    const y = rand() * 2 - 1;
+    const s = Math.sqrt(Math.max(0, 1 - y * y));
+    const rr = 0.3 + 0.7 * Math.cbrt(rand());
+    const pr = (0.24 + rand() * 0.18) * Math.max(vol.rx, vol.rz);
+    const py = vol.cy + y * vol.ry * rr;
+    g.add(
+      blob(
+        pr,
+        ROSE_GREENS[Math.floor(rand() * ROSE_GREENS.length)]!,
+        seed + i * 7 + 1,
+        vol.cx + Math.cos(theta) * s * vol.rx * rr,
+        Math.max(py, pr * squash * 0.72),
+        vol.cz + Math.sin(theta) * s * vol.rz * rr,
+        squash * (0.8 + rand() * 0.35),
+      ),
+    );
+  }
+}
+
+/** A rose head: flattened petal mass + a darker center on its face. */
+function addBloom(
+  g: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  dir: THREE.Vector3,
+  size: number,
+  color: string,
+) {
+  const head = mesh(new THREE.SphereGeometry(size / 2, 8, 6), color, x, y, z);
+  head.scale.y = 0.72;
+  head.castShadow = false;
+  g.add(head);
+  const center = mesh(
+    new THREE.SphereGeometry(size * 0.19, 6, 5),
+    shade(color, 0.55),
+    x + dir.x * size * 0.34,
+    y + dir.y * size * 0.34,
+    z + dir.z * size * 0.34,
+  );
+  center.castShadow = false;
+  g.add(center);
+}
+
+/**
+ * Blooms placed ON a canopy volume's surface (sampled directions,
+ * biased upward by minY), either singly or in clusters.
+ */
+function surfaceBlooms(
+  g: THREE.Group,
+  vol: Vol,
+  count: number,
+  size: number,
+  bloom: string,
+  bloom2: string | undefined,
+  seed: number,
+  minY = -0.1,
+  clusters = 0,
+) {
+  const rand = mulberry32(seed);
+  const dirAt = () => {
+    const theta = rand() * Math.PI * 2;
+    const y = minY + (1 - minY) * rand();
+    const s = Math.sqrt(Math.max(0, 1 - y * y));
+    return new THREE.Vector3(Math.cos(theta) * s, y, Math.sin(theta) * s);
+  };
+  const put = (dir: THREE.Vector3) => {
+    const color = bloom2 && rand() < 0.3 ? bloom2 : bloom;
+    addBloom(
+      g,
+      vol.cx + dir.x * vol.rx + dir.x * size * 0.16,
+      vol.cy + dir.y * vol.ry + dir.y * size * 0.16,
+      vol.cz + dir.z * vol.rz + dir.z * size * 0.16,
+      dir,
+      size,
+      color,
+    );
+  };
+  if (clusters > 0) {
+    const per = Math.round(count / clusters);
+    for (let c = 0; c < clusters; c++) {
+      const base = dirAt();
+      for (let k = 0; k < per; k++) {
+        const dir = base.clone();
+        dir.x += (rand() - 0.5) * 0.35;
+        dir.y += (rand() - 0.5) * 0.3;
+        dir.z += (rand() - 0.5) * 0.35;
+        dir.normalize();
+        put(dir);
+      }
+    }
+  } else {
+    for (let i = 0; i < count; i++) put(dirAt());
+  }
+}
+
+/** One cane: a thin cylinder from a base point to a top point. */
+function cane(
+  g: THREE.Group,
+  x0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  r = 0.04,
+) {
+  const a = new THREE.Vector3(x0, 0, z0);
+  const b = new THREE.Vector3(x1, y1, z1);
+  const m = mesh(
+    new THREE.CylinderGeometry(r * 0.8, r, a.distanceTo(b), 5),
+    CANE_C,
+  );
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    b.sub(a).normalize(),
+  );
+  g.add(m);
+}
+
+/** A splayed fan of canes rising from the base into the canopy. */
+function canes(
+  g: THREE.Group,
+  count: number,
+  topY: number,
+  topSpread: number,
+  seed: number,
+) {
+  const rand = mulberry32(seed);
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + rand() * 0.6;
+    const ts = topSpread * (0.45 + rand() * 0.55);
+    cane(
+      g,
+      Math.cos(a) * 0.09,
+      Math.sin(a) * 0.09,
+      Math.cos(a) * ts,
+      topY,
+      Math.sin(a) * ts,
+      0.035 + rand() * 0.015,
+    );
+  }
+}
+
+type RoseKind = "ht" | "fl" | "gf" | "sh" | "gc" | "tr" | "cl";
+
+function buildRose(
+  g: THREE.Group,
+  kind: RoseKind,
+  d: number,
+  H: number,
+  bloom: string,
+  bloom2: string | undefined,
+  seed: number,
+) {
+  const R = d / 2;
+
+  if (kind === "cl") {
+    // Trellis: two posts + an arched top (kept from the previous
+    // build), canes climbing it, foliage clustered ALONG the arch
+    // and posts, blooms on the arch faces.
+    const archR = Math.max(0.6, d / 2 - 0.15);
+    const postH = Math.max(0.5, H - archR);
+    for (const side of [-1, 1]) {
+      g.add(
+        mesh(
+          new THREE.CylinderGeometry(0.055, 0.055, postH, 6),
+          FRAME_C,
+          side * archR,
+          postH / 2,
+          0,
+        ),
+      );
+    }
+    g.add(
+      mesh(new THREE.TorusGeometry(archR, 0.055, 6, 24, Math.PI), FRAME_C, 0, postH, 0),
+    );
+    // Canes from the bases up onto the arch.
+    cane(g, -archR * 0.95, 0.07, Math.cos(Math.PI * 0.28) * archR, postH + Math.sin(Math.PI * 0.28) * archR, 0, 0.04);
+    cane(g, archR * 0.95, -0.07, Math.cos(Math.PI * 0.72) * archR, postH + Math.sin(Math.PI * 0.72) * archR, 0, 0.04);
+    cane(g, -archR * 0.95, -0.07, Math.cos(Math.PI * 0.45) * archR, postH + Math.sin(Math.PI * 0.45) * archR, 0, 0.035);
+    cane(g, archR * 0.95, 0.07, Math.cos(Math.PI * 0.55) * archR, postH + Math.sin(Math.PI * 0.55) * archR, 0, 0.035);
+    // Foliage: clusters of blobs along the arch and up the posts.
+    const rand = mulberry32(seed + 21);
+    let bi = 0;
+    const archBlob = (x: number, y: number) => {
+      g.add(
+        blob(
+          d * (0.1 + rand() * 0.05),
+          ROSE_GREENS[Math.floor(rand() * ROSE_GREENS.length)]!,
+          seed + 100 + bi++,
+          x + (rand() - 0.5) * 0.22,
+          y + (rand() - 0.5) * 0.22,
+          (rand() - 0.5) * 0.3,
+          0.85,
+        ),
+      );
+    };
+    for (let i = 0; i < 9; i++) {
+      const a = (Math.PI * (i + 0.5)) / 9;
+      archBlob(Math.cos(a) * archR, postH + Math.sin(a) * archR);
+      archBlob(Math.cos(a) * archR, postH + Math.sin(a) * archR);
+    }
+    for (const side of [-1, 1]) {
+      archBlob(side * archR, postH * 0.35);
+      archBlob(side * archR, postH * 0.7);
+    }
+    // Blooms along the arch faces.
+    for (let i = 0; i < 15; i++) {
+      const a = (Math.PI * (i + 0.5)) / 15;
+      const dir = new THREE.Vector3(Math.cos(a), Math.sin(a), 0.5).normalize();
+      addBloom(
+        g,
+        Math.cos(a) * archR + dir.x * d * 0.13,
+        postH + Math.sin(a) * archR + dir.y * d * 0.13,
+        dir.z * d * 0.13,
+        dir,
+        0.25,
+        bloom2 && i % 3 === 2 ? bloom2 : bloom,
+      );
+    }
+    return;
+  }
+
+  if (kind === "gc") {
+    // Groundcover: a low, wide jittered mat hugging the ground,
+    // small blooms across its top. (No canes — a mat is correct.)
+    const vol: Vol = { cx: 0, cy: H * 0.48, cz: 0, rx: R * 0.98, ry: H * 0.48, rz: R * 0.98 };
+    foliage(g, [vol], 20, seed + 5, 0.5);
+    const rand = mulberry32(seed + 9);
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < 20; i++) {
+      const a = rand() * Math.PI * 2;
+      const rr = R * 0.9 * Math.sqrt(rand());
+      addBloom(
+        g,
+        Math.cos(a) * rr,
+        vol.cy + vol.ry * Math.sqrt(Math.max(0, 1 - (rr / R) ** 2)) + 0.05,
+        Math.sin(a) * rr,
+        up,
+        0.18,
+        bloom2 && rand() < 0.3 ? bloom2 : bloom,
+      );
+    }
+    return;
+  }
+
+  // Bush forms: canopy volume in the upper part of the plant, held
+  // off the ground by canes (or, for the tree rose, a trunk).
+  let underside: number;
+  let pieces: number;
+  let caneCount = 6;
+  let caneTop: number;
+  if (kind === "ht") underside = 0.42;
+  else if (kind === "fl") underside = 0.3;
+  else if (kind === "gf") underside = 0.45;
+  else if (kind === "sh") underside = 0.35;
+  else underside = 0.58; // tr: canopy ball bottom = trunk top
+  if (kind === "ht") pieces = 16;
+  else if (kind === "fl") pieces = 22;
+  else if (kind === "gf") pieces = 18;
+  else if (kind === "sh") pieces = 28;
+  else pieces = 20;
+  caneTop = underside * H * 1.25;
+
+  const ry = ((1 - underside) / 2) * H;
+  const vol: Vol = {
+    cx: 0,
+    cy: underside * H + ry,
+    cz: 0,
+    rx: R * 0.95,
+    ry,
+    rz: R * 0.95,
+  };
+  const vols =
+    kind === "sh"
+      ? [
+          vol,
+          { cx: -R * 0.42, cy: vol.cy - H * 0.06, cz: R * 0.15, rx: R * 0.6, ry: ry * 0.78, rz: R * 0.6 },
+          { cx: R * 0.42, cy: vol.cy - H * 0.06, cz: -R * 0.15, rx: R * 0.6, ry: ry * 0.78, rz: R * 0.6 },
+        ]
+      : [vol];
+
+  if (kind === "tr") {
+    // One straight trunk (radius ~0.06') to the canopy ball.
+    g.add(
+      mesh(
+        new THREE.CylinderGeometry(0.05, 0.075, underside * H, 7),
+        "#6b4a2f",
+        0,
+        (underside * H) / 2,
+        0,
+      ),
+    );
+  } else {
+    if (kind === "fl") caneCount = 5;
+    canes(g, caneCount, caneTop, vol.rx * 0.5, seed + 3);
+  }
+  foliage(g, vols, pieces, seed + 5, kind === "sh" ? 0.92 : 0.95);
+
+  if (kind === "ht") surfaceBlooms(g, vol, 8, 0.36, bloom, bloom2, seed + 11, 0);
+  else if (kind === "fl") surfaceBlooms(g, vol, 20, 0.25, bloom, bloom2, seed + 11, -0.15, 5);
+  else if (kind === "gf") surfaceBlooms(g, vol, 12, 0.36, bloom, bloom2, seed + 11, 0, 4);
+  else if (kind === "sh") surfaceBlooms(g, vol, 20, 0.25, bloom, bloom2, seed + 11, -0.1);
+  else surfaceBlooms(g, vol, 15, 0.25, bloom, bloom2, seed + 11, -0.25);
+}
+
 function buildPlant(plantType: string): THREE.Group {
   const def = plantByType(plantType);
   const g = new THREE.Group();
@@ -497,183 +907,31 @@ function buildPlant(plantType: string): THREE.Group {
       break;
     }
     case "roseHybridTea": {
-      // Upright canes with foliage tufts and a few LARGE single
-      // blossoms on long stems, total height = the card's height.
-      const offs = [-0.3, -0.15, 0, 0.15, 0.3];
-      offs.forEach((f, i) => {
-        const x = f * d;
-        const topY = hgt * (i === 2 ? 0.94 : 0.84);
-        g.add(
-          mesh(
-            new THREE.CylinderGeometry(0.035, 0.05, topY, 5),
-            "#5d6b35",
-            x,
-            topY / 2,
-            0,
-          ),
-        );
-        g.add(
-          canopy(
-            d * 0.15,
-            i % 2 ? "#3a7329" : "#356b24",
-            x * 0.85,
-            hgt * 0.42,
-            (i % 2 ? 0.13 : -0.11) * d,
-            0.85,
-          ),
-        );
-        g.add(
-          mesh(
-            new THREE.SphereGeometry(0.3, 8, 6),
-            bloom2 && i % 3 === 2 ? bloom2 : bloom,
-            x,
-            topY + 0.2,
-            0,
-          ),
-        );
-      });
+      buildRose(g, "ht", d, hgt, bloom, bloom2, seed);
       break;
     }
     case "roseFloribunda": {
-      // Rounded foliage mass covered in CLUSTERS of small blooms.
-      const r = d * 0.46;
-      const cy = Math.max(r * 0.78, hgt - r * 0.78);
-      g.add(canopy(r, "#356b24", 0, cy, 0));
-      g.add(canopy(r * 0.72, "#3a7329", d * 0.2, cy * 0.82, d * 0.14));
-      dots(g, 0, cy, 0, r * 1.02, bloom, 0.15, 15, seed);
-      if (bloom2) dots(g, 0, cy, 0, r * 1.02, bloom2, 0.15, 6, seed + 31);
+      buildRose(g, "fl", d, hgt, bloom, bloom2, seed);
       break;
     }
     case "roseGrandiflora": {
-      // Taller hybrid-tea form: clustered large blossoms at cane tops.
-      const offs = [-0.22, 0, 0.22];
-      offs.forEach((f, i) => {
-        const x = f * d;
-        const topY = hgt * (i === 1 ? 0.94 : 0.85);
-        g.add(
-          mesh(
-            new THREE.CylinderGeometry(0.04, 0.055, topY, 5),
-            "#5d6b35",
-            x,
-            topY / 2,
-            0,
-          ),
-        );
-        g.add(
-          canopy(
-            d * 0.16,
-            i % 2 ? "#3a7329" : "#356b24",
-            x * 0.85,
-            hgt * 0.45,
-            (i % 2 ? 0.12 : -0.1) * d,
-            0.85,
-          ),
-        );
-        const c = bloom2 && i % 3 === 2 ? bloom2 : bloom;
-        g.add(mesh(new THREE.SphereGeometry(0.3, 8, 6), c, x, topY + 0.2, 0));
-        g.add(
-          mesh(new THREE.SphereGeometry(0.2, 7, 6), c, x - 0.3, topY + 0.02, 0.12),
-        );
-        g.add(
-          mesh(new THREE.SphereGeometry(0.2, 7, 6), c, x + 0.3, topY + 0.02, -0.12),
-        );
-      });
+      buildRose(g, "gf", d, hgt, bloom, bloom2, seed);
       break;
     }
     case "roseClimber": {
-      // A small trellis — two posts and an arched top — with canes,
-      // foliage and blooms climbing it. Total height = the card's
-      // climbing height; the arch spans the footprint.
-      const archR = Math.max(0.6, d / 2 - 0.15);
-      const postH = Math.max(0.5, hgt - archR);
-      for (const side of [-1, 1]) {
-        g.add(
-          mesh(
-            new THREE.CylinderGeometry(0.055, 0.055, postH, 6),
-            FRAME_C,
-            side * archR,
-            postH / 2,
-            0,
-          ),
-        );
-        g.add(canopy(d * 0.16, "#356b24", side * archR * 0.92, 0.35, 0, 0.8));
-      }
-      const top = mesh(
-        new THREE.TorusGeometry(archR, 0.055, 6, 24, Math.PI),
-        FRAME_C,
-        0,
-        postH,
-        0,
-      );
-      g.add(top);
-      for (let k = 0; k < 6; k++) {
-        const a = (Math.PI * (k + 0.5)) / 6;
-        const x = Math.cos(a) * archR;
-        const y = postH + Math.sin(a) * archR;
-        g.add(canopy(d * 0.15, k % 2 ? "#3a7329" : "#356b24", x, y, 0, 0.85));
-        g.add(
-          mesh(
-            new THREE.SphereGeometry(0.19, 7, 6),
-            bloom2 && k % 3 === 2 ? bloom2 : bloom,
-            x,
-            y + 0.14,
-            0.14,
-          ),
-        );
-      }
+      buildRose(g, "cl", d, hgt, bloom, bloom2, seed);
       break;
     }
     case "roseShrub": {
-      // Large multi-lobed foliage mound with many blooms.
-      const rC = d * 0.34;
-      const cyC = Math.max(rC * 0.78, hgt - rC * 0.78);
-      g.add(canopy(rC, "#356b24", 0, cyC, 0));
-      g.add(canopy(d * 0.27, "#3a7329", -d * 0.26, cyC * 0.78, d * 0.1));
-      g.add(canopy(d * 0.27, "#2f6121", d * 0.26, cyC * 0.78, -d * 0.1));
-      dots(g, 0, cyC, 0, rC * 1.04, bloom, 0.16, 16, seed);
-      if (bloom2) dots(g, 0, cyC, 0, rC * 1.04, bloom2, 0.16, 7, seed + 47);
+      buildRose(g, "sh", d, hgt, bloom, bloom2, seed);
       break;
     }
     case "roseGroundcover": {
-      // A low, very flat foliage disc with small blooms across the top.
-      const r = d / 2;
-      const cy = hgt * 0.55;
-      const disc = canopy(r, "#356b24", 0, cy, 0, 0.26);
-      g.add(disc);
-      g.add(canopy(r * 0.6, "#3a7329", d * 0.16, cy + 0.05, d * 0.12, 0.26));
-      const rand = mulberry32(seed);
-      for (let i = 0; i < 14; i++) {
-        const a = rand() * Math.PI * 2;
-        const rr = r * 0.85 * Math.sqrt(rand());
-        g.add(
-          mesh(
-            new THREE.SphereGeometry(0.1, 6, 5),
-            bloom2 && i % 3 === 2 ? bloom2 : bloom,
-            Math.cos(a) * rr,
-            cy + r * 0.26 * Math.sqrt(Math.max(0, 1 - (rr / r) ** 2)) + 0.07,
-            Math.sin(a) * rr,
-          ),
-        );
-      }
+      buildRose(g, "gc", d, hgt, bloom, bloom2, seed);
       break;
     }
     case "roseTree": {
-      // A trunk carrying a round canopy ball of foliage + blooms,
-      // total height = the card's height.
-      const r = d / 2;
-      const cy = Math.max(r * 0.78 + 0.4, hgt - r * 0.78);
-      g.add(
-        mesh(
-          new THREE.CylinderGeometry(0.09, 0.15, cy, 7),
-          "#6b4a2f",
-          0,
-          cy / 2,
-          0,
-        ),
-      );
-      g.add(canopy(r, "#356b24", 0, cy, 0));
-      dots(g, 0, cy, 0, r * 1.02, bloom, 0.15, 12, seed);
-      if (bloom2) dots(g, 0, cy, 0, r * 1.02, bloom2, 0.15, 5, seed + 53);
+      buildRose(g, "tr", d, hgt, bloom, bloom2, seed);
       break;
     }
     case "shrub": {
