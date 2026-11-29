@@ -37,10 +37,12 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { plantByType } from "./plants";
 import {
+  CONCRETE_TEX,
   FOLIAGE_TEX,
   ROSE_SINGLE_TEX,
   SUNSET_TEX,
   TERRAIN_TEX,
+  WOOD_TEX,
 } from "../lib/textures";
 
 // The aerial lives in the Next app's public/ folder.
@@ -217,23 +219,54 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
+ * Draws a square of a ground painting with a seeded quarter-turn
+ * rotation and mirror flips derived from `seed` (a tile's or
+ * patch's coordinates), so neighboring stamps of the same painting
+ * never line up identically — the sixth pass's anti-quilt measure.
+ * The seed is a pure function of position, so the same tile draws
+ * the same way on every rebuild.
+ */
+function drawSeededTile(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  size: number,
+  seed: number,
+): void {
+  const rand = mulberry32(seed);
+  const rot = Math.floor(rand() * 4);
+  const fx = rand() < 0.5 ? -1 : 1;
+  const fy = rand() < 0.5 ? -1 : 1;
+  ctx.save();
+  ctx.translate(x + size / 2, y + size / 2);
+  ctx.rotate((rot * Math.PI) / 2);
+  ctx.scale(fx, fy);
+  ctx.drawImage(img, -size / 2, -size / 2, size, size);
+  ctx.restore();
+}
+
+/**
  * Builds the ground texture on a canvas in plan space (1 unit = 1 foot,
  * canvas x = east, canvas y = south from the lot's north edge).
  * Dirt mode: dirt + painted tiles at full strength.
  * Photo mode: dirt, then the registered aerial, then the painted tiles
  * at 55% — the same layering the Top view draws.
  * Surfaces are the watercolor ground paintings (see the terrain
- * paintings section above): the base lot is the dirt painting tiled
- * at one painting per foot and each painted tile's 1 ft cell is
- * filled with its own painting; any painting that hasn't loaded yet
- * falls back to its flat color + speckle.
+ * paintings section above): the base lot is the dirt painting in
+ * overlapping 4 ft patches and each painted tile's 1 ft cell is
+ * filled with its own painting — every stamp rotated/flipped by a
+ * seed from its coordinates (sixth pass: no more identical-tile
+ * quilt, and the fine-detail v2 dirt/grass paintings tile without
+ * visible repeats). Any painting that hasn't loaded yet falls
+ * back to its flat color + speckle.
  */
 function buildGroundCanvas(
   bg: "dirt" | "photo",
   terrain: TerrainLike[],
   photo: HTMLImageElement | null,
 ): HTMLCanvasElement {
-  const ppf = 6; // canvas px per foot
+  const ppf = 16; // canvas px per foot (6 was mush at close zoom)
   const canvas = document.createElement("canvas");
   canvas.width = WORLD_W * ppf;
   canvas.height = WORLD_H * ppf;
@@ -241,24 +274,27 @@ function buildGroundCanvas(
   if (!ctx) return canvas;
   const rand = mulberry32(20261127);
 
-  // Dirt base: the dirt painting tiled at one painting per foot when
-  // it has loaded; the flat color + speckle until then.
+  // Dirt base: overlapping 4 ft patches of the dirt painting, each
+  // with its own seeded rotation/flip, when it has loaded; the flat
+  // color + speckle until then.
   const dirtImg = terrainImage("dirt");
   let dirtPainted = false;
   if (dirtImg) {
-    const cell = document.createElement("canvas");
-    cell.width = ppf;
-    cell.height = ppf;
-    const cctx = cell.getContext("2d");
-    if (cctx) {
-      cctx.drawImage(dirtImg, 0, 0, ppf, ppf);
-      const pat = ctx.createPattern(cell, "repeat");
-      if (pat) {
-        ctx.fillStyle = pat;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        dirtPainted = true;
+    const patchFt = 4;
+    const drawFt = patchFt + 0.5; // the extra half foot overlaps the seams away
+    for (let gy = 0; gy * patchFt - 0.25 < WORLD_H; gy++) {
+      for (let gx = 0; gx * patchFt - 0.25 < WORLD_W; gx++) {
+        drawSeededTile(
+          ctx,
+          dirtImg,
+          (gx * patchFt - 0.25) * ppf,
+          (gy * patchFt - 0.25) * ppf,
+          drawFt * ppf,
+          gx * 7919 + gy * 104729 + 101,
+        );
       }
     }
+    dirtPainted = true;
   }
   if (!dirtPainted) {
     ctx.fillStyle = TERRAIN_BASE.dirt!;
@@ -296,8 +332,9 @@ function buildGroundCanvas(
     const cy = (WORLD_H - t.y - 1) * ppf;
     const img = terrainImage(t.terrain);
     if (img) {
-      // The tile's 1 ft cell filled with its ground painting.
-      ctx.drawImage(img, cx, cy, ppf, ppf);
+      // The tile's 1 ft cell filled with its ground painting,
+      // rotated/flipped by a seed from its own coordinates.
+      drawSeededTile(ctx, img, cx, cy, ppf, t.x * 7919 + t.y * 104729 + 13);
       continue;
     }
     const base = TERRAIN_BASE[t.terrain] ?? TERRAIN_BASE.dirt!;
@@ -425,17 +462,116 @@ function dots(
   }
 }
 
+// --- board & paver surfaces --------------------------------------------------
+// Sixth pass (2026-11-28): the boards and pavers wear paintings too
+// — pressure-treated pine (WOOD_TEX, its grain pre-rotated to run
+// along U and repeated along each board's length) and a concrete
+// paver face (CONCRETE_TEX) on the paver tops. Loaded like the
+// plant paintings; arrival fires the same redraw callbacks (the
+// registry/callback declarations live in the foliage section
+// below — these functions only run at scene-build time).
+
+let woodTex: THREE.Texture | null = null;
+let concreteTex: THREE.Texture | null = null;
+
+function ensureSurfaceTextures(): void {
+  if (woodTex) return;
+  const loader = new THREE.TextureLoader();
+  const done = () => {
+    for (const f of texReadyCbs) f();
+  };
+  woodTex = loader.load(WOOD_TEX, done);
+  concreteTex = loader.load(CONCRETE_TEX, done);
+  for (const t of [woodTex, concreteTex]) {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = plantAniso;
+    plantTexRegistry.add(t);
+  }
+}
+
+const woodMatCache = new Map<number, THREE.MeshStandardMaterial>();
+/** Pine-board material for a board `lenFt` long: the painting
+    repeats every ~2 ft along the length, grain running lengthwise. */
+function woodMat(lenFt: number): THREE.MeshStandardMaterial {
+  const rep = Math.max(1, Math.round(lenFt / 2));
+  let m = woodMatCache.get(rep);
+  if (!m) {
+    ensureSurfaceTextures();
+    let map = woodTex;
+    if (woodTex && rep !== 1) {
+      map = woodTex.clone();
+      map.repeat.set(rep, 1);
+      map.anisotropy = plantAniso;
+      map.needsUpdate = true;
+      plantTexRegistry.add(map);
+    }
+    m = new THREE.MeshStandardMaterial({ map, roughness: 0.85, metalness: 0 });
+    woodMatCache.set(rep, m);
+  }
+  return m;
+}
+
+let concreteMatCached: THREE.MeshStandardMaterial | null = null;
+/** The concrete paver-face material (one painting per paver top). */
+function concreteMat(): THREE.MeshStandardMaterial {
+  if (!concreteMatCached) {
+    ensureSurfaceTextures();
+    concreteMatCached = new THREE.MeshStandardMaterial({
+      map: concreteTex,
+      roughness: 0.95,
+      metalness: 0,
+    });
+  }
+  return concreteMatCached;
+}
+
+/** A mesh with an explicit material (the textured builders). */
+function meshMat(
+  geo: THREE.BufferGeometry,
+  material: THREE.Material,
+  x = 0,
+  y = 0,
+  z = 0,
+): THREE.Mesh {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
 const BOARD_H = 5.5 / 12; // 2x6 on edge: ~5.5" tall
 const BOARD_T = 0.125; // 1.5" thick
-const WOOD = "#926636";
 const PAVER_C = "#948a80";
 
 function boardMesh(len: number): THREE.Mesh {
-  return mesh(new THREE.BoxGeometry(len, BOARD_H, BOARD_T), WOOD, 0, BOARD_H / 2, 0);
+  return meshMat(
+    new THREE.BoxGeometry(len, BOARD_H, BOARD_T),
+    woodMat(len),
+    0,
+    BOARD_H / 2,
+    0,
+  );
 }
 
 function paverMesh(s: number): THREE.Mesh {
-  return mesh(new THREE.BoxGeometry(s, BOARD_H, s), PAVER_C, 0, BOARD_H / 2, 0);
+  // BoxGeometry material order: +x, -x, +y (top), -y, +z, -z —
+  // only the top face wears the concrete paver painting.
+  const side = mat(PAVER_C);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(s, BOARD_H, s), [
+    side,
+    side,
+    concreteMat(),
+    side,
+    side,
+    side,
+  ]);
+  m.position.set(0, BOARD_H / 2, 0);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
 }
 
 /** The U Shape composed from its real pieces, in local feet (open side
@@ -447,9 +583,9 @@ function buildUShape(): THREE.Group {
   back.position.z = -2 + BOARD_T / 2;
   g.add(back);
   for (const side of [-1, 1]) {
-    const b = mesh(
+    const b = meshMat(
       new THREE.BoxGeometry(BOARD_T, BOARD_H, 4),
-      WOOD,
+      woodMat(4),
       side * (2 - BOARD_T / 2),
       BOARD_H / 2,
       0,
@@ -770,6 +906,12 @@ function roseMat(tint: string): THREE.MeshStandardMaterial {
     m = new THREE.MeshStandardMaterial({
       map: roseTex,
       color: tint,
+      // Sixth pass: a tinted emissive layer under the same painting
+      // lifts the color — cream × tint under ACES read as muddy
+      // beige; the emissive keeps the painted rose vivid.
+      emissiveMap: roseTex,
+      emissive: tint,
+      emissiveIntensity: 0.35,
       roughness: 0.9,
       metalness: 0,
       flatShading: false,
@@ -903,13 +1045,18 @@ interface BloomSpot {
   x: number;
   y: number;
   z: number;
+  /** Center of the volume the spot was sampled on (for sinking). */
+  cx: number;
+  cy: number;
+  cz: number;
 }
 
 /**
- * `count` spots on the surface of `vols`, biased to the top and
- * outer faces like a real flowering bush. With `clusters` > 0 the
- * spots group into sprays around a few top anchor directions
- * (floribunda / grandiflora).
+ * `count` spots on the surface of `vols`, spread over the whole
+ * visible surface with only a mild top bias (sixth pass — the old
+ * strong top bias piled every bloom on the crown). With
+ * `clusters` > 0 the spots group into sprays around a few anchor
+ * directions (floribunda / grandiflora).
  */
 function surfaceSpots(
   vols: Vol[],
@@ -930,7 +1077,7 @@ function surfaceSpots(
   };
   const sampleDir = (biasUp: number): [number, number, number] => {
     const theta = rand() * Math.PI * 2;
-    const dy = -0.15 + 1.15 * Math.pow(rand(), 1 - biasUp * 0.55);
+    const dy = -0.3 + 1.3 * Math.pow(rand(), 1 - biasUp * 0.5);
     const s = Math.sqrt(Math.max(0, 1 - dy * dy));
     return [Math.cos(theta) * s, dy, Math.sin(theta) * s];
   };
@@ -940,6 +1087,9 @@ function surfaceSpots(
       x: vol.cx + dir[0] * rr,
       y: vol.cy + dir[1] * rr,
       z: vol.cz + dir[2] * rr,
+      cx: vol.cx,
+      cy: vol.cy,
+      cz: vol.cz,
     };
   };
   const spots: BloomSpot[] = [];
@@ -947,7 +1097,7 @@ function surfaceSpots(
     const per = Math.ceil(count / clusters);
     for (let c = 0; c < clusters && spots.length < count; c++) {
       const vol = pickVol();
-      const anchor = sampleDir(1);
+      const anchor = sampleDir(0.6);
       for (let i = 0; i < per && spots.length < count; i++) {
         const dir = new THREE.Vector3(
           anchor[0] + (rand() - 0.5) * 0.55,
@@ -959,7 +1109,7 @@ function surfaceSpots(
     }
   }
   while (spots.length < count) {
-    spots.push(spotAt(pickVol(), sampleDir(0.7)));
+    spots.push(spotAt(pickVol(), sampleDir(0.35)));
   }
   return spots;
 }
@@ -1000,7 +1150,20 @@ function placeBlooms(
       bloomGeo(size),
       roseMat(bloom2 && k % 3 === 2 ? bloom2 : bloom),
     );
-    m.position.set(s.x, s.y, s.z);
+    // Sixth pass: nestle each head ~30% of its squashed height
+    // INTO the canopy, pulled toward the volume's center along
+    // the surface direction, so blooms sit in the foliage
+    // instead of perched on it like potatoes.
+    const sink = size * 0.6 * 0.3;
+    const nx = s.x - s.cx;
+    const ny = s.y - s.cy;
+    const nz = s.z - s.cz;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    m.position.set(
+      s.x - (nx / nl) * sink,
+      s.y - (ny / nl) * sink,
+      s.z - (nz / nl) * sink,
+    );
     m.scale.set(1, 0.6, 1);
     m.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
     m.castShadow = false;
@@ -1875,12 +2038,12 @@ export function Yard3D({
         const angle = Math.atan2(b.y - a.y, b.x - a.x);
         const my = (a.y + b.y) / 2;
         const p = pinchRef.current;
-        // Pinch zooms (3.5–600 ft range — down to a single bush
+        // Pinch zooms (1–600 ft range — down to a single bloom
         // filling the screen).
         if (p.dist > 0 && dist > 0) {
           // Zoom gain (Jonathan, 2026-11-28): ratio squared, same as
           // the Top view — 1:1 pinch travel was far too slow.
-          o.dist = Math.min(600, Math.max(3.5, o.dist * Math.pow(p.dist / dist, 2)));
+          o.dist = Math.min(600, Math.max(1.0, o.dist * Math.pow(p.dist / dist, 2)));
         }
         // Twist spins the azimuth — the ONLY azimuth write in the
         // 3D view. CONVENTION (same grab-the-world law as the Top
@@ -1941,7 +2104,7 @@ export function Yard3D({
       const o = orbitRef.current;
       o.dist = Math.min(
         600,
-        Math.max(3.5, o.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12)),
+        Math.max(1.0, o.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12)),
       );
       dirtyRef.current = true;
     };
