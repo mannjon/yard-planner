@@ -58,11 +58,8 @@ import {
   TERRAIN_TEX,
   WOOD_TEX,
 } from "../lib/textures";
-import {
-  computeTerrainSplits,
-  type TerrainSplit,
-  type TileCorner,
-} from "../lib/terrainSplits";
+/** A tile corner, in plan terms (plan north = −Z). */
+type TileCorner = "SW" | "SE" | "NE" | "NW";
 
 // The aerial lives in the Next app's public/ folder.
 const aerialUrl = "/aerial.jpg";
@@ -343,30 +340,12 @@ function buildGroundCanvas(
  * translucency over the aerial.
  * Dirt tiles are never stored (painting dirt erases back to the
  * base ground), and any dirt entry is skipped here regardless.
- *
- * Ninth pass (2026-11-29): diagonal boundary smoothing, shared
- * with the Top view via src/lib/terrainSplits.ts. The odd tile of
- * a 3–1 block emits two triangles instead of a quad — its own
- * terrain's triangle into its own type's merged geometry, the
- * majority terrain's triangle into that type's — with UVs from
- * world position exactly as the quads compute them (same planar
- * mapping, same per-type repeat, same seeded rotation per tile,
- * applied to both triangles). A Dirt half is simply omitted in
- * Dirt mode (the base dirt ground shows through); in Photo mode
- * it is emitted with the Dirt painting so it renders at 55% over
- * the aerial like every other tile. A terrain with no whole tiles
- * of its own (only Dirt, in Photo mode) still gets its merged
- * geometry and material created for these triangles.
  */
 function buildTerrainTiles(
   terrain: TerrainLike[],
   bg: "dirt" | "photo",
 ): THREE.Group {
   const group = new THREE.Group();
-
-  const tileMap = new Map<string, string>();
-  for (const t of terrain) tileMap.set(`${t.x},${t.y}`, t.terrain);
-  const splits = computeTerrainSplits(tileMap);
 
   interface Bucket {
     positions: number[];
@@ -439,61 +418,8 @@ function buildTerrainTiles(
     b.vi += 4;
   };
 
-  const emitTri = (
-    key: string,
-    x: number,
-    y: number,
-    tri: readonly [TileCorner, TileCorner, TileCorner],
-  ): void => {
-    const b = bucketFor(key);
-    const ft = TERRAIN_FT_BY_KEY[key] ?? TERRAIN_FT_DEFAULT;
-    const uvOf = uvTransform(x, y, ft);
-    // `tri` arrives in cycle order (SW, SE, NE, NW), which winds
-    // the triangle upward (+Y), same as the quads.
-    for (const c of tri) {
-      const [wx, wz] = cornerWorld(c, x, y);
-      b.positions.push(wx, 0.02, wz);
-      const [u, v] = uvOf(wx, wz);
-      b.uvs.push(u, v);
-    }
-    b.indices.push(b.vi, b.vi + 1, b.vi + 2);
-    b.vi += 3;
-  };
-
-  // A split tile emits its own terrain's triangle into its own
-  // bucket and the majority terrain's triangle into that bucket.
-  // A Dirt half is omitted in Dirt mode (base ground shows
-  // through) and emitted in Photo mode (55% over the aerial).
-  const emitSplit = (
-    x: number,
-    y: number,
-    own: string,
-    split: TerrainSplit,
-  ): void => {
-    if (own !== "dirt" || bg === "photo") emitTri(own, x, y, split.own);
-    if (split.other !== "dirt" || bg === "photo") {
-      emitTri(split.other, x, y, split.tri);
-    }
-  };
-
-  const handled = new Set<string>();
   for (const t of terrain) {
-    const key = `${t.x},${t.y}`;
-    handled.add(key);
-    const split = splits.get(key);
-    if (!split) {
-      if (t.terrain !== "dirt") emitQuad(t.terrain, t.x, t.y);
-      continue;
-    }
-    emitSplit(t.x, t.y, t.terrain, split);
-  }
-  // Odd tiles that are unstored Dirt never appear in `terrain`;
-  // their majority-terrain triangle (and, in Photo mode, their
-  // Dirt triangle) still has to render.
-  for (const [key, split] of splits) {
-    if (handled.has(key)) continue;
-    const [xs = "0", ys = "0"] = key.split(",");
-    emitSplit(Number(xs), Number(ys), "dirt", split);
+    if (t.terrain !== "dirt") emitQuad(t.terrain, t.x, t.y);
   }
 
   for (const [key, b] of buckets) {
