@@ -1155,6 +1155,135 @@ function loadModelTemplate(key: string, cb: () => void): void {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Rose bloom colors (2026-11-29): every rose def carries its card's
+// bloom color, but the one rose model ships a single pink texture —
+// so all roses rendered pink regardless of color or type. The
+// model's whole plant is one material with one tiling texture
+// atlas; the petal texels are the only warm, saturated, bright
+// pixels in it (validated against the atlas: petals sit at
+// lightness 0.56+, the baked soil disc at saturation ≤ 0.40, the
+// leaves are green-hued). recolorRoseTexture rewrites just those
+// petal pixels toward the def's bloom color in HSL space, keeping
+// each pixel's shading pattern; leaves, stems and the soil disc
+// are untouched. Tinted materials are cached per bloom hex.
+// Per-type form factors then stretch the same model into each
+// rose type's habit (climbers tall, shrubs wide and low).
+// ---------------------------------------------------------------------------
+
+function hexToRgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+function rgbToHsl(
+  r: number,
+  g: number,
+  b: number,
+): [number, number, number] {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h: number;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function hslToRgb(
+  h: number,
+  s: number,
+  l: number,
+): [number, number, number] {
+  if (s === 0) return [l, l, l];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const f = (t: number): number => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+  return [f(h + 1 / 3), f(h), f(h - 1 / 3)];
+}
+
+function recolorRoseTexture(
+  sourceTex: THREE.Texture,
+  hex: string,
+): THREE.Texture {
+  const img = sourceTex.image as HTMLImageElement;
+  const w = img.width;
+  const h = img.height;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, w, h);
+  const px = data.data;
+  const [th, ts, tl] = rgbToHsl(...hexToRgb(hex));
+  for (let i = 0; i < px.length; i += 4) {
+    const [hh, ss, ll] = rgbToHsl(
+      px[i]! / 255,
+      px[i + 1]! / 255,
+      px[i + 2]! / 255,
+    );
+    const warm = hh < 0.14 || hh > 0.9;
+    const petal =
+      warm && ((ss > 0.22 && ll > 0.5) || (ss > 0.55 && ll > 0.38));
+    if (!petal) continue;
+    const ns = Math.min(1, Math.max(0, ss * (ts / 0.55)));
+    const nl = Math.min(0.96, Math.max(0.04, ll + (tl - 0.6) * 0.7));
+    const [r, g, b] = hslToRgb(th, ns, nl);
+    px[i] = r * 255;
+    px[i + 1] = g * 255;
+    px[i + 2] = b * 255;
+  }
+  ctx.putImageData(data, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = sourceTex.wrapS;
+  tex.wrapT = sourceTex.wrapT;
+  tex.flipY = sourceTex.flipY;
+  // The source atlas texture carries a repeat/offset transform;
+  // the recolored copy must sample the identical window.
+  tex.repeat.copy(sourceTex.repeat);
+  tex.offset.copy(sourceTex.offset);
+  tex.center.copy(sourceTex.center);
+  tex.rotation = sourceTex.rotation;
+  tex.channel = sourceTex.channel;
+  tex.anisotropy = sourceTex.anisotropy;
+  return tex;
+}
+
+const roseTintMaterials = new Map<string, THREE.MeshStandardMaterial>();
+function roseTintMaterial(
+  source: THREE.MeshStandardMaterial,
+  hex: string,
+): THREE.MeshStandardMaterial {
+  let m = roseTintMaterials.get(hex);
+  if (!m) {
+    m = source.clone();
+    if (source.map) m.map = recolorRoseTexture(source.map, hex);
+    m.needsUpdate = true;
+    roseTintMaterials.set(hex, m);
+  }
+  return m;
+}
+
+/** [x, y, z] form factors per rose type, applied over the fit. */
+const ROSE_TYPE_FORM: Record<string, readonly [number, number, number]> = {
+  Climber: [0.82, 1.7, 0.82],
+  Shrub: [1.2, 0.8, 1.2],
+  Floribunda: [1.1, 0.9, 1.1],
+  Grandiflora: [1.0, 1.15, 1.0],
+};
+
 function seedFromString(s: string): number {
   let h = 11;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
@@ -1208,6 +1337,8 @@ function populateModel(
   const s = modelScale(key, def, t);
   const rand = mulberry32(seedFromString(`${key}:${seedKey}`));
   const clone = t.scene.clone(true);
+  // Roses wear their own bloom color (see recolorRoseTexture).
+  const tintHex = key === "grab3d-rose" ? def.bloom : undefined;
   clone.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.castShadow = true;
@@ -1215,6 +1346,11 @@ function populateModel(
       // Clone geometry/materials are shared with the module-level
       // template cache: the scene cleanup must never dispose them.
       o.userData.noDispose = true;
+      if (tintHex) {
+        eachMaterial(o, (m) => {
+          o.material = roseTintMaterial(m, tintHex);
+        });
+      }
       // Leaf-shaped shadows: where the material cuts out foliage,
       // give the mesh a matching alpha-tested depth material.
       eachMaterial(o, (m) => {
@@ -1238,6 +1374,13 @@ function populateModel(
   inner.add(clone);
   inner.rotation.y = rand() * Math.PI * 2;
   inner.scale.setScalar(0.95 + rand() * 0.1);
+  if (key === "grab3d-rose") {
+    // Each rose type grows in its own habit (see ROSE_TYPE_FORM).
+    const f = ROSE_TYPE_FORM[def.roseType ?? ""] ?? [1, 1, 1];
+    inner.scale.x *= f[0];
+    inner.scale.y *= f[1];
+    inner.scale.z *= f[2];
+  }
   outer.add(inner);
 }
 
