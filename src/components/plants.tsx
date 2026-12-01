@@ -617,6 +617,12 @@ const MODEL_BY_TYPE: Record<string, string> = {
   "Apple — Pink Lady": "skp-apple",
   "Apple — Wolf River": "skp-apple",
   "Peach — Contender": "skp-peach",
+  // Sunny's pear, fixed by me and approved by Jonathan from the
+  // clean render on 2026-12-01: ground planes and a rogue leaf
+  // cluster deleted, leaf materials deepened to a real green.
+  "Pear — Bartlett": "skp-pear",
+  "Pear — Moonglow": "skp-pear",
+  "Pear — Shinseiki": "skp-pear",
   // The other fruit trees and the Podocarpus had scanned/
   // stylized tree models here until 2026-12-01, when Jonathan
   // ordered the trees removed and restarted (see MODEL_BY_ICON

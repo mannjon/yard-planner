@@ -64,3 +64,6 @@ Downloaded under the 3D Warehouse terms of use; converted from
   https://3dwarehouse.sketchup.com/model/u2a7ae7bd-0cf3-4f40-9041-05d506c1d681/Apple-Tree
 - skp-peach.glb — "peach tree 3d" by Sunny
   https://3dwarehouse.sketchup.com/model/894697ca-2d80-4d0e-9262-b6ec114db938/peach-tree-3d
+- skp-pear.glb — "Pear tree 3d" by Sunny (ground planes and a
+  detached leaf cluster removed; leaf colors deepened)
+  https://3dwarehouse.sketchup.com/model/u4dc89892-9748-41df-9bb7-6ab701d7353e/Pear-tree-3d

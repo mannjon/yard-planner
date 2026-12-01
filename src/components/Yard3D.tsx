@@ -1373,6 +1373,7 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
       return Math.min(byWidth, byHeight(def.diameter * 0.85));
     case "skp-apple":
     case "skp-peach":
+    case "skp-pear":
       // SketchUp orchard trees (approved 2026-12-01): young-tree
       // proportions — fit the spread, capped at 0.85× spread tall
       // so no placement turns into a 50-year-old tree.
@@ -1432,11 +1433,19 @@ function populateModel(
   inner.rotation.y = rand() * Math.PI * 2;
   inner.scale.setScalar(0.95 + rand() * 0.1);
   if (key === "grab3d-rose") {
-    // Each rose type grows in its own habit (see ROSE_TYPE_FORM).
+    // Each rose type grows in its own habit (see ROSE_TYPE_FORM)
+    // for width/depth, but the height is the rose's own card
+    // height (Jonathan, 2026-12-01: "update rose height") —
+    // scale Y so the plant stands exactly def.h tall. The ±5%
+    // jitter stays on width/depth only.
     const f = ROSE_TYPE_FORM[def.roseType ?? ""] ?? [1, 1, 1];
     inner.scale.x *= f[0];
-    inner.scale.y *= f[1];
     inner.scale.z *= f[2];
+    if (def.h && t.size.y > 0) {
+      inner.scale.y = def.h / (t.size.y * s);
+    } else {
+      inner.scale.y *= f[1];
+    }
   }
   outer.add(inner);
 }
