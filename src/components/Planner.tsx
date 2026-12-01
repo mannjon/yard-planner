@@ -16,6 +16,7 @@ import {
   PlantGlyph,
   PlantIcon,
   plantByType,
+  isFruitIcon,
   brickRingCount,
   snapBrickRingDiameter,
   BRICK_RING_WALL,
@@ -4143,7 +4144,11 @@ export default function Planner({ email }: { email: string }) {
                     );
                   }
                   const r = def.diameter / 2;
-                  const glyphBox = def.diameter * 0.84;
+                  // Fruit pictograms are solid filled shapes: at the
+                  // usual 0.84 they'd swamp the canopy circle, so
+                  // they sit smaller, a fruit badge at the center.
+                  const glyphBox =
+                    def.diameter * (isFruitIcon(def.icon) ? 0.52 : 0.84);
                   return (
                     <g
                       key={p.id}

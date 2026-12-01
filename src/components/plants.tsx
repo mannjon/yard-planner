@@ -13,7 +13,26 @@
 
 import type { ReactNode } from "react";
 
+/** Fruit pictogram icons: the drawer card (and the Top-view
+    marker) shows the FRUIT itself, filled with the variety's own
+    fruit color (the def's `bloom`) — an apple for an apple tree,
+    red, yellow or green as the variety runs (Jonathan,
+    2026-12-01: "I can't tell what things are from your horrible
+    icons. Use a fucking apple for an apple tree."). */
+export type FruitIconName =
+  | "apple"
+  | "pear"
+  | "peach"
+  | "plum"
+  | "cherry"
+  | "apricot"
+  | "persimmon"
+  | "mulberry"
+  | "jujube"
+  | "pawpawFruit";
+
 export type PlantIconName =
+  | FruitIconName
   | "shadeTree"
   | "fruitTree"
   | "berryBush"
@@ -75,8 +94,9 @@ export interface PlantDef {
   /** Rose bloom color family from the plan cards ("White & Cream",
       "Pink", …). Present on rose defs only. */
   colorGroup?: string;
-  /** Rose bloom color (hex) — tints the icon's blossoms and the 3D
-      model's blooms. Present on rose defs only. */
+  /** Bloom / fruit color (hex). On roses it tints the icon's
+      blossoms and the 3D model's blooms; on fruit trees it is the
+      variety's fruit color and fills the fruit pictogram icon. */
   bloom?: string;
   /** Second bloom color (hex) for bicolor roses. */
   bloom2?: string;
@@ -107,10 +127,10 @@ export interface PlantDef {
       at the corners/junctions with 2x6 boards ON EDGE slotted
       between them, garden soil inside just below the board tops.
       The kind names which edges carry a board and which corners
-      carry a paver (see BED_PIECE_EDGES / BED_PIECE_CORNERS below);
-      pieces SNAP TOGETHER: their centers snap to a 4 ft lattice in
-      the planner (see snapLattice in Planner.tsx) so any two pieces
-      always tile edge-to-edge. */
+      carry a paver (see BED_PIECE_EDGES / BED_PIECE_CORNERS below).
+      Like everything else, pieces snap at half-foot increments in
+      the planner (the 4 ft lattice snap was tried and removed on
+      Jonathan's order, 2026-12-01). */
   bedPiece?: BedPieceKind;
   /**
    * 3D model key for the Yard3D view: the GLB file (without
@@ -235,7 +255,7 @@ export const BED_PIECE_CORNERS: Record<BedPieceKind, BedCornerName[]> = {
 
 export const PLANTS: PlantDef[] = [
   { type: "Shade Tree", diameter: 15, icon: "shadeTree" },
-  { type: "Fruit Tree", diameter: 12, icon: "fruitTree" },
+  { type: "Fruit Tree", diameter: 12, icon: "apple", bloom: "#C93327" },
   { type: "Grape Vine", diameter: 6, icon: "grapeVine" },
   { type: "Berry Bush", diameter: 4, icon: "berryBush" },
   { type: "Shrub", diameter: 3, icon: "shrub" },
@@ -254,36 +274,36 @@ export const PLANTS: PlantDef[] = [
   // midpoint of the dex's mature width range in feet; the six
   // sun-planner-only plants use that file's width.
   { type: "Annabelle Hydrangea", diameter: 5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/hydrangea-annabelle-mature.jpg" },
-  { type: "Apple — Fuji", diameter: 16.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-fuji-mature.jpg" },
-  { type: "Apple — Gala", diameter: 15, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-gala-mature.jpg" },
-  { type: "Apple — Liberty", diameter: 13.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-liberty-mature.jpg" },
-  { type: "Apple — Pink Lady", diameter: 13.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-pinklady-mature.jpg" },
-  { type: "Apple — Wolf River", diameter: 20, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apple-wolfriver-mature.jpg" },
-  { type: "Apricot", diameter: 17.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/apricot-mature.jpg" },
+  { type: "Apple — Fuji", diameter: 16.5, icon: "apple", bloom: "#D43A2F" },
+  { type: "Apple — Gala", diameter: 15, icon: "apple", bloom: "#E0583A" },
+  { type: "Apple — Liberty", diameter: 13.5, icon: "apple", bloom: "#B01E28" },
+  { type: "Apple — Pink Lady", diameter: 13.5, icon: "apple", bloom: "#E2607A" },
+  { type: "Apple — Wolf River", diameter: 20, icon: "apple", bloom: "#C93327" },
+  { type: "Apricot", diameter: 17.5, icon: "apricot", bloom: "#F08A2E" },
   { type: "Azalea — Jubilee", diameter: 4, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/azalea-jubilee-mature.jpg" },
   { type: "Azalea — White", diameter: 3.5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/azalea-white-mature.jpg" },
   { type: "Blackberry", diameter: 5, icon: "berryBush", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/blackberry-mature.jpg" },
   { type: "Blueberry", diameter: 6, icon: "berryBush", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/blueberry-mature.jpg" },
-  { type: "Cherry, Tart — Montmorency", diameter: 17.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/cherry-montmorency-mature.jpg" },
+  { type: "Cherry, Tart — Montmorency", diameter: 17.5, icon: "cherry", bloom: "#D42B2B" },
   { type: "Cinnamon Girl", diameter: 3.5, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/cinnamon-girl-mature.jpg" },
-  { type: "Dwarf Red Mulberry", diameter: 8, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/mulberry-dwarf-mature.jpg" },
-  { type: "Fuyu Persimmon", diameter: 22.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/persimmon-render.jpg" },
+  { type: "Dwarf Red Mulberry", diameter: 8, icon: "mulberry", bloom: "#7A2438" },
+  { type: "Fuyu Persimmon", diameter: 22.5, icon: "persimmon", bloom: "#E8711A" },
   { type: "Gardenia", diameter: 5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/gardenia-mature.jpg" },
   { type: "Grape — Moon Drop", diameter: 16, icon: "grapeVine", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/grape-moondrop-mature.jpg" },
   { type: "Japanese Yew", diameter: 10, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/yew-japanese-mature.jpg" },
-  { type: "Jujube", diameter: 15, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/jujube-mature.jpg" },
+  { type: "Jujube", diameter: 15, icon: "jujube", bloom: "#9A5A30" },
   { type: "Pampas Grass", diameter: 5, icon: "grass", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pampas-mature.jpg" },
-  { type: "Peach — Contender", diameter: 13.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/peach-contender-mature.jpg" },
-  { type: "Pear — Bartlett", diameter: 15.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pear-bartlett-mature.jpg" },
-  { type: "Pear — Moonglow", diameter: 13.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pear-moonglow-mature.jpg" },
-  { type: "Pear — Shinseiki", diameter: 12.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pear-shinseiki-mature.jpg" },
+  { type: "Peach — Contender", diameter: 13.5, icon: "peach", bloom: "#EE8B5F" },
+  { type: "Pear — Bartlett", diameter: 15.5, icon: "pear", bloom: "#C9C25E" },
+  { type: "Pear — Moonglow", diameter: 13.5, icon: "pear", bloom: "#E3C94F" },
+  { type: "Pear — Shinseiki", diameter: 12.5, icon: "pear", bloom: "#D8CF6A" },
   { type: "Pink Muhly Grass", diameter: 2.5, icon: "grass", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/muhly-pink-mature.jpg" },
-  { type: "Plum — AU Rosa", diameter: 16.5, icon: "fruitTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/plum-aurosa-mature.jpg" },
+  { type: "Plum — AU Rosa", diameter: 16.5, icon: "plum", bloom: "#8E2F4A" },
   { type: "Podocarpus — Roman Candle", diameter: 2.5, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/podocarpus-romancandle-mature.jpg" },
   { type: "Pringle Dwarf Yew", diameter: 3.5, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/yew-pringle-mature.jpg" },
   { type: "Raspberry", diameter: 4, icon: "berryBush", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/raspberry-mature.jpg" },
   { type: "Tree Form Gardenia", diameter: 2.5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/gardenia-tree-mature.jpg" },
-  { type: "Pawpaw", diameter: 15, icon: "fruitTree" },
+  { type: "Pawpaw", diameter: 15, icon: "pawpawFruit", bloom: "#B9C25A" },
   { type: "Majesty Palm", diameter: 8, icon: "palm" },
   { type: "Croton", diameter: 3, icon: "shrub" },
   { type: "Potted Cacti", diameter: 2, icon: "cactus" },
@@ -533,27 +553,28 @@ export const PLANTS: PlantDef[] = [
   },
 ];
 
-// 3D model assignment (twelfth pass, 2026-11-29): every plant
-// kind renders in the 3D view from a real GLB model — see
-// Yard3D.tsx. Sources: Poly Haven photogrammetry scans (CC0),
-// Grab3D (CC0), Vinish.dev (CC BY 4.0 — see CREDITS.md) and the
-// OpenGameArt grape vine (CC0), each repacked to a single
-// compressed GLB in public/models/. The previous pass's Mint
-// library models were rejected as stylized lollipops and are out
-// of the mapping entirely. Fruit trees rotate across six distinct
-// scanned forms (MODEL_BY_TYPE below) so the 17 varieties don't
-// all read as the same tree. Roses share their class's model:
-// the bush/climber classes use the Grab3D rose Jonathan picked
-// from the rendered candidate sheet (the periwinkle scan read
-// as sickly); groundcover roses keep the leipoldtia mat and
-// tree roses the quiver tree. The same review swapped the
-// shade tree to the fuller jacaranda scan, flowering shrubs
-// to the Grab3D hydrangea, the herb to the Grab3D lavender,
-// and added the Poinsettia pot. Hardscape defs get no key:
-// Yard3D builds those procedurally.
+// 3D model assignment: plant kinds render in the 3D view from a
+// real GLB model — see Yard3D.tsx. Sources: Poly Haven
+// photogrammetry scans (CC0), Grab3D (CC0), Vinish.dev (CC BY
+// 4.0 — see CREDITS.md) and the OpenGameArt grape vine (CC0),
+// each repacked to a single compressed GLB in public/models/.
+// Roses share their class's model: the bush/climber classes use
+// the Grab3D rose Jonathan picked from the rendered candidate
+// sheet; groundcover roses keep the leipoldtia mat and tree
+// roses the quiver tree. Flowering shrubs use the Grab3D
+// hydrangea, the herb the Grab3D lavender (both his picks from
+// the same sheet). TREES HAVE NO MODELS as of 2026-12-01: the
+// fruit/shade/evergreen tree scans were removed wholesale on
+// Jonathan's order ("stupid and chaotic" — do not patch, start
+// again), and replacements wait on his approval of a rendered
+// candidate sheet. Hardscape defs get no key: Yard3D builds
+// those procedurally.
 const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
-  shadeTree: "ph-jacaranda-tree",
-  fruitTree: "ph-island-tree-02",
+  // NO tree models (2026-12-01): on Jonathan's order the current
+  // trees were removed wholesale — "stupid and chaotic", the
+  // windswept island scans and the rest — and the tree slots stay
+  // EMPTY (3D shows nothing for them) until a replacement set he
+  // approves from renders is sourced. Do not re-add the old keys.
   grapeVine: "oga-grape-vine",
   berryBush: "ph-othonna-single",
   shrub: "ph-shrub-04-crop",
@@ -574,7 +595,6 @@ const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
   herb: "grab3d-lavender-bush",
   bloomShrub: "grab3d-hydrangea",
   grass: "ph-grass-medium-01",
-  evergreen: "vinish-pine-tree",
   palm: "vinish-fan-palm",
   cactus: "grab3d-barrel-cactus",
   aloe: "ph-potted-plant-04",
@@ -583,29 +603,11 @@ const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
 const MODEL_BY_TYPE: Record<string, string> = {
   Poinsettia: "grab3d-poinsettia",
   "Pink Muhly Grass": "ph-grass-medium-02-crop",
-  "Podocarpus — Roman Candle": "vinish-italian-cypress",
   "Tree Form Gardenia": "ph-quiver-tree-02",
-  // The 17 Fruit Trees, in drawer-category order, rotating across
-  // the six scanned forms by category index mod 6:
-  // [island-tree-02, jacaranda, tree-small-02, searsia-lucida,
-  //  island-tree-03, quiver-tree-01].
-  "Fruit Tree": "ph-island-tree-02",
-  "Apple — Fuji": "ph-jacaranda-tree",
-  "Apple — Gala": "ph-tree-small-02",
-  "Apple — Liberty": "ph-searsia-lucida",
-  "Apple — Pink Lady": "ph-island-tree-03",
-  "Apple — Wolf River": "ph-quiver-tree-01",
-  Apricot: "ph-island-tree-02",
-  "Cherry, Tart — Montmorency": "ph-jacaranda-tree",
-  "Dwarf Red Mulberry": "ph-tree-small-02",
-  "Fuyu Persimmon": "ph-searsia-lucida",
-  Jujube: "ph-island-tree-03",
-  "Peach — Contender": "ph-quiver-tree-01",
-  "Pear — Bartlett": "ph-island-tree-02",
-  "Pear — Moonglow": "ph-jacaranda-tree",
-  "Pear — Shinseiki": "ph-tree-small-02",
-  "Plum — AU Rosa": "ph-searsia-lucida",
-  Pawpaw: "ph-island-tree-03",
+  // The 17 fruit trees and the Podocarpus had scanned/stylized
+  // tree models here until 2026-12-01, when Jonathan ordered the
+  // trees removed and restarted (see MODEL_BY_ICON note). Their
+  // slots stay empty until the approved replacement set lands.
 };
 for (const def of PLANTS) {
   def.model = MODEL_BY_TYPE[def.type] ?? MODEL_BY_ICON[def.icon];
@@ -821,7 +823,10 @@ export type RoseIconName =
 // a few dots use a filled currentColor circle for fruit/berries. The rose
 // icons are NOT here — they are drawn by ROSE_GLYPHS below, parameterized
 // by each rose's own bloom colors.
-const GLYPHS: Record<Exclude<PlantIconName, RoseIconName>, ReactNode> = {
+const GLYPHS: Record<
+  Exclude<PlantIconName, RoseIconName | FruitIconName>,
+  ReactNode
+> = {
   shadeTree: (
     <>
       <path d="M12 21 V12" />
@@ -1489,6 +1494,149 @@ const ROSE_GLYPHS: Record<RoseIconName, RoseGlyphFn> = {
   ),
 };
 
+type FruitGlyphFn = (fruit: string) => ReactNode;
+
+const FRUIT_LEAF =
+  "M14.8 3.2 C17.2 2.3 19.4 3.2 20.2 5.2 C18.3 6.6 15.7 5.9 14.8 3.2 Z";
+const FRUIT_EDGE = "rgba(0,0,0,0.30)";
+
+/** Fruit pictograms (Jonathan, 2026-12-01): the fruit itself,
+    filled with the variety's own fruit color, so a drawer card
+    reads at a glance — red apple, yellow pear, orange persimmon.
+    Drawn bold and simple: they must survive the 30px drawer tile
+    and the Top-view canopy marker alike. */
+const FRUIT_GLYPHS: Record<FruitIconName, FruitGlyphFn> = {
+  apple: (fruit) => (
+    <>
+      <path
+        d="M12 8.4 C11 6.5 8.1 6.2 6.5 8.1 C4.8 10.2 5.5 14.7 7.8 17.9 C9.3 20 10.6 19.4 12 19.4 C13.4 19.4 14.7 20 16.2 17.9 C18.5 14.7 19.2 10.2 17.5 8.1 C15.9 6.2 13 6.5 12 8.4 Z"
+        fill={fruit}
+        stroke={FRUIT_EDGE}
+        strokeWidth={0.8}
+      />
+      <path d="M12 8.2 C12 5.9 12.8 4.3 14.4 3.2" stroke="#7a5a38" strokeWidth={1.4} fill="none" />
+      <path d={FRUIT_LEAF} fill="#4E7A3A" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+    </>
+  ),
+  pear: (fruit) => (
+    <>
+      <path
+        d="M12 6.8 C10.9 6.8 10.3 7.9 10 9.4 C9.4 11.2 7.4 13 7.4 15.5 C7.4 18.7 9.5 20.7 12 20.7 C14.5 20.7 16.6 18.7 16.6 15.5 C16.6 13 14.6 11.2 14 9.4 C13.7 7.9 13.1 6.8 12 6.8 Z"
+        fill={fruit}
+        stroke={FRUIT_EDGE}
+        strokeWidth={0.8}
+      />
+      <path d="M12 6.6 C12 4.9 12.5 3.7 13.7 2.9" stroke="#7a5a38" strokeWidth={1.4} fill="none" />
+      <path d={FRUIT_LEAF} fill="#4E7A3A" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+    </>
+  ),
+  peach: (fruit) => (
+    <>
+      <path
+        d="M12 5.4 C16.7 5.4 19.6 8.7 19.6 12.8 C19.6 17.3 16 20.6 12 20.6 C8 20.6 4.4 17.3 4.4 12.8 C4.4 8.7 7.3 5.4 12 5.4 Z"
+        fill={fruit}
+        stroke={FRUIT_EDGE}
+        strokeWidth={0.8}
+      />
+      <path d="M12 5.6 C10.7 9.2 10.7 15.8 12 20.4" stroke="rgba(0,0,0,0.25)" strokeWidth={1.1} fill="none" />
+      <path d="M12.4 5.2 C12.6 3.9 13.3 3 14.4 2.5" stroke="#7a5a38" strokeWidth={1.3} fill="none" />
+    </>
+  ),
+  apricot: (fruit) => (
+    <>
+      <path
+        d="M12 6.6 C16 6.6 18.8 9.4 18.8 13.2 C18.8 17.2 15.8 20.2 12 20.2 C8.2 20.2 5.2 17.2 5.2 13.2 C5.2 9.4 8 6.6 12 6.6 Z"
+        fill={fruit}
+        stroke={FRUIT_EDGE}
+        strokeWidth={0.8}
+      />
+      <path d="M12 6.8 C10.9 9.8 10.9 15.6 12 20" stroke="rgba(0,0,0,0.25)" strokeWidth={1.1} fill="none" />
+      <circle cx="12" cy="6.9" r="1" fill="#7a5a38" stroke="none" />
+    </>
+  ),
+  plum: (fruit) => (
+    <>
+      <path
+        d="M12 4.9 C16 4.9 18.7 8.4 18.7 12.7 C18.7 17 16 20.3 12 20.3 C8 20.3 5.3 17 5.3 12.7 C5.3 8.4 8 4.9 12 4.9 Z"
+        fill={fruit}
+        stroke={FRUIT_EDGE}
+        strokeWidth={0.8}
+      />
+      <path d="M9.3 5.6 C8 9.2 8 16.2 9.3 19.9" stroke="rgba(255,255,255,0.28)" strokeWidth={1.1} fill="none" />
+      <path d="M12 4.9 C12.2 3.7 12.8 2.8 13.8 2.3" stroke="#7a5a38" strokeWidth={1.3} fill="none" />
+    </>
+  ),
+  cherry: (fruit) => (
+    <>
+      <path d="M9.2 11.8 C10 7.2 13 4.4 17.6 3" stroke="#5A7A3A" strokeWidth={1.3} fill="none" />
+      <path d="M16.8 13.4 C17 9.8 17.2 6.2 17.6 3" stroke="#5A7A3A" strokeWidth={1.3} fill="none" />
+      <path d="M17.6 3 C19.8 2.2 21.8 3 22.4 4.8 C20.7 6.1 18.4 5.5 17.6 3 Z" fill="#4E7A3A" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="8.8" cy="16" r="4.7" fill={fruit} stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <circle cx="16.9" cy="17.4" r="4.1" fill={fruit} stroke={FRUIT_EDGE} strokeWidth={0.8} />
+    </>
+  ),
+  persimmon: (fruit) => (
+    <>
+      <path
+        d="M4.8 11.4 C4.8 8.9 8.1 7.5 12 7.5 C15.9 7.5 19.2 8.9 19.2 11.4 C19.2 16.8 15.8 20.3 12 20.3 C8.2 20.3 4.8 16.8 4.8 11.4 Z"
+        fill={fruit}
+        stroke={FRUIT_EDGE}
+        strokeWidth={0.8}
+      />
+      <path
+        d="M7.3 8.4 C8.9 6.4 10.5 7.5 12 6.3 C13.5 7.5 15.1 6.4 16.7 8.4 C15.2 9.9 13.5 9.2 12 10.1 C10.5 9.2 8.8 9.9 7.3 8.4 Z"
+        fill="#5A7A3A"
+        stroke={FRUIT_EDGE}
+        strokeWidth={0.7}
+      />
+      <circle cx="12" cy="6.3" r="0.9" fill="#7a5a38" stroke="none" />
+    </>
+  ),
+  mulberry: (fruit) => (
+    <>
+      <path d="M12 5.4 C12.3 4 13 3 14.2 2.4" stroke="#5A7A3A" strokeWidth={1.3} fill="none" />
+      {[
+        [12, 7.2],
+        [9.7, 9.3],
+        [14.3, 9.3],
+        [8.9, 12.2],
+        [12, 11.9],
+        [15.1, 12.2],
+        [9.9, 15.2],
+        [14.1, 15.2],
+        [12, 17.9],
+      ].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={2.6} fill={fruit} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      ))}
+    </>
+  ),
+  jujube: (fruit) => (
+    <>
+      <ellipse cx="12" cy="13.4" rx="5.7" ry="7.1" fill={fruit} stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <circle cx="12" cy="6.9" r="1" fill="#7a5a38" stroke="none" />
+      <path d="M12.8 6.2 C14.4 4.6 16.6 4.2 18.2 5.2 C17.2 7 14.8 7.4 12.8 6.2 Z" fill="#4E7A3A" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+    </>
+  ),
+  pawpawFruit: (fruit) => (
+    <>
+      <path
+        d="M8.6 4.3 C12.2 2.7 16.7 5.3 17.7 9.9 C18.6 14.6 16.1 19.2 12.5 20.5 C8.9 21.8 5.7 18.6 5.8 13.9 C5.9 9.5 6.9 5.7 8.6 4.3 Z"
+        fill={fruit}
+        stroke={FRUIT_EDGE}
+        strokeWidth={0.8}
+      />
+      <circle cx="11" cy="10.5" r="1.1" fill="rgba(0,0,0,0.18)" stroke="none" />
+      <circle cx="13.5" cy="14.5" r="1.1" fill="rgba(0,0,0,0.18)" stroke="none" />
+      <circle cx="10.2" cy="16.8" r="1.1" fill="rgba(0,0,0,0.18)" stroke="none" />
+      <path d="M8.8 4.4 C9.2 3.2 10 2.4 11.2 2" stroke="#7a5a38" strokeWidth={1.3} fill="none" />
+    </>
+  ),
+};
+
+export function isFruitIcon(icon: PlantIconName): boolean {
+  return icon in FRUIT_GLYPHS;
+}
+
 /** The glyph paths alone, for embedding inside the plan's SVG at plan scale. */
 export function PlantGlyph({
   icon,
@@ -1498,11 +1646,15 @@ export function PlantGlyph({
 }: {
   icon: PlantIconName;
   strokeWidth?: number;
-  /** Rose bloom colors — only the rose glyphs use them. */
+  /** Bloom / fruit color — the rose glyphs use it for blossoms,
+      the fruit glyphs as the fruit's fill. */
   bloom?: string;
   bloom2?: string;
 }) {
   const roseFn = (ROSE_GLYPHS as Partial<Record<string, RoseGlyphFn>>)[
+    icon
+  ];
+  const fruitFn = (FRUIT_GLYPHS as Partial<Record<string, FruitGlyphFn>>)[
     icon
   ];
   return (
@@ -1515,7 +1667,11 @@ export function PlantGlyph({
     >
       {roseFn
         ? roseFn(bloom ?? "#C21847", bloom2)
-        : GLYPHS[icon as Exclude<PlantIconName, RoseIconName>]}
+        : fruitFn
+          ? fruitFn(bloom ?? "#C93327")
+          : GLYPHS[
+              icon as Exclude<PlantIconName, RoseIconName | FruitIconName>
+            ]}
     </g>
   );
 }
@@ -1533,7 +1689,8 @@ export function PlantIcon({
   size?: number;
   color?: string;
   strokeWidth?: number;
-  /** Rose bloom colors — only the rose glyphs use them. */
+  /** Bloom / fruit color — the rose glyphs use it for blossoms,
+      the fruit glyphs as the fruit's fill. */
   bloom?: string;
   bloom2?: string;
 }) {
