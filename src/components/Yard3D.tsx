@@ -38,6 +38,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   plantByType,
   brickRingCount,
@@ -1131,7 +1132,45 @@ function loadModelTemplate(key: string, cb: () => void): void {
   getLoader().load(
     `${MODELS_BASE}/${key}.glb`,
     (gltf) => {
-      const scene = gltf.scene as THREE.Group;
+      let scene = gltf.scene as THREE.Group;
+      // SketchUp conversions (skp- keys) arrive as thousands of
+      // single-leaf meshes — the peach tree alone is 8,792 nodes.
+      // Cloning that per placement would bury a phone, so bake
+      // world transforms and merge geometries by material into a
+      // handful of meshes before the scene becomes a template.
+      if (key.startsWith("skp-")) {
+        scene.updateMatrixWorld(true);
+        const byMaterial = new Map<
+          THREE.Material,
+          THREE.BufferGeometry[]
+        >();
+        scene.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            const mats = Array.isArray(o.material)
+              ? o.material
+              : [o.material];
+            const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+            // Groups/multi-material meshes are not in these files;
+            // merge under the first material.
+            const list = byMaterial.get(mats[0]!) ?? [];
+            list.push(g);
+            byMaterial.set(mats[0]!, list);
+          }
+        });
+        const merged = new THREE.Group();
+        for (const [mat, geos] of byMaterial) {
+          const g =
+            geos.length === 1 ? geos[0]! : mergeGeometries(geos, false);
+          if (g) {
+            merged.add(new THREE.Mesh(g, mat));
+          } else {
+            // Inconsistent attributes: keep the pieces rather
+            // than lose the material's geometry entirely.
+            for (const gg of geos) merged.add(new THREE.Mesh(gg, mat));
+          }
+        }
+        if (merged.children.length > 0) scene = merged;
+      }
       // Foliage cards often ship as BLEND alpha; in a planner
       // scene cutout reads crisper and depth-sorts correctly, so
       // convert once, on the shared template materials.
@@ -1331,6 +1370,12 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
       // Narrow aloe-tree form used as one of the fruit-tree
       // forms: width-fit, but capped so it never towers past
       // 0.85× its spread (orchard proportions).
+      return Math.min(byWidth, byHeight(def.diameter * 0.85));
+    case "skp-apple":
+    case "skp-peach":
+      // SketchUp orchard trees (approved 2026-12-01): young-tree
+      // proportions — fit the spread, capped at 0.85× spread tall
+      // so no placement turns into a 50-year-old tree.
       return Math.min(byWidth, byHeight(def.diameter * 0.85));
     default:
       return byWidth;

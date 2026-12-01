@@ -54,3 +54,13 @@ Attribution 4.0 International license; attribution is given here.
 ## OpenGameArt — CC0
 
 - oga-grape-vine.glb (grape vine on a post, by Mundo)
+
+## SketchUp 3D Warehouse
+
+Downloaded under the 3D Warehouse terms of use; converted from
+.skp with OpenSKP and repacked for the web.
+
+- skp-apple.glb — "Apple Tree" by Yoshi Productions
+  https://3dwarehouse.sketchup.com/model/u2a7ae7bd-0cf3-4f40-9041-05d506c1d681/Apple-Tree
+- skp-peach.glb — "peach tree 3d" by Sunny
+  https://3dwarehouse.sketchup.com/model/894697ca-2d80-4d0e-9262-b6ec114db938/peach-tree-3d

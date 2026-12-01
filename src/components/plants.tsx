@@ -570,11 +570,12 @@ export const PLANTS: PlantDef[] = [
 // candidate sheet. Hardscape defs get no key: Yard3D builds
 // those procedurally.
 const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
-  // NO tree models (2026-12-01): on Jonathan's order the current
-  // trees were removed wholesale — "stupid and chaotic", the
-  // windswept island scans and the rest — and the tree slots stay
-  // EMPTY (3D shows nothing for them) until a replacement set he
-  // approves from renders is sourced. Do not re-add the old keys.
+  // NO tree models by icon (2026-12-01): on Jonathan's order the
+  // current trees were removed wholesale — "stupid and chaotic",
+  // the windswept island scans and the rest. Do not re-add the
+  // old keys. Approved replacements live in MODEL_BY_TYPE below
+  // (SKP apple + peach, approved from renders 2026-12-01); the
+  // remaining tree slots stay EMPTY until he approves more.
   grapeVine: "oga-grape-vine",
   berryBush: "ph-othonna-single",
   shrub: "ph-shrub-04-crop",
@@ -604,10 +605,24 @@ const MODEL_BY_TYPE: Record<string, string> = {
   Poinsettia: "grab3d-poinsettia",
   "Pink Muhly Grass": "ph-grass-medium-02-crop",
   "Tree Form Gardenia": "ph-quiver-tree-02",
-  // The 17 fruit trees and the Podocarpus had scanned/stylized
-  // tree models here until 2026-12-01, when Jonathan ordered the
-  // trees removed and restarted (see MODEL_BY_ICON note). Their
-  // slots stay empty until the approved replacement set lands.
+  // Orchard trees from SketchUp 3D Warehouse .skp files,
+  // converted with OpenSKP and approved by Jonathan from my
+  // renders on 2026-12-01: the Yoshi Productions apple (big red
+  // apples, open canopy) serves every apple variety and the
+  // generic Fruit Tree; Sunny's peach serves the Contender.
+  "Fruit Tree": "skp-apple",
+  "Apple — Fuji": "skp-apple",
+  "Apple — Gala": "skp-apple",
+  "Apple — Liberty": "skp-apple",
+  "Apple — Pink Lady": "skp-apple",
+  "Apple — Wolf River": "skp-apple",
+  "Peach — Contender": "skp-peach",
+  // The other fruit trees and the Podocarpus had scanned/
+  // stylized tree models here until 2026-12-01, when Jonathan
+  // ordered the trees removed and restarted (see MODEL_BY_ICON
+  // note). Their slots stay empty until he approves replacements
+  // from renders — the SKP cherry skeletonized under decimation
+  // and the SKP plum shows no fruit, so both were rejected.
 };
 for (const def of PLANTS) {
   def.model = MODEL_BY_TYPE[def.type] ?? MODEL_BY_ICON[def.icon];
