@@ -325,14 +325,6 @@ function snapHalf(n: number): number {
   return Math.round(n * 2) / 2;
 }
 
-/** Snap one axis to the bed pieces' 4 ft lattice: the bed modules
-    are 4×4 ft cells, so centers at 2 + 4k on each axis make any two
-    bed pieces tile exactly edge-to-edge ("snap together"). Bed
-    pieces ONLY — every other component keeps the half-foot snap. */
-function snapLattice(n: number): number {
-  return 2 + 4 * Math.round((n - 2) / 4);
-}
-
 /** Normalize a rotation to [0, 360). */
 function normRot(deg: number): number {
   return ((deg % 360) + 360) % 360;
@@ -1033,7 +1025,11 @@ function RaisedBedArt({
   const t = 0.125; // board thickness (1.5"), feet
   const hw = w / 2;
   const hh = d / 2;
-  const post = 0.3; // corner post square, feet
+  // The corner pavers are the real planter blocks (7.75"), centered
+  // ON the corner points — never inset — so a paver sits where two
+  // gridlines cross and the boards slot into its middle notch
+  // (Jonathan, 2026-12-01). Same treatment as the bed pieces.
+  const post = BED_PAVER_SIZE;
   const sw = sel ? 0.06 : 0.035;
   const board = { fill: frameFill };
   const block = {
@@ -1075,7 +1071,7 @@ function RaisedBedArt({
         stroke={frameRing}
         strokeWidth={sw * 0.8}
       />
-      {/* Corner posts: a paver-gray square centered on each corner. */}
+      {/* Corner pavers: the planter block centered on each corner. */}
       {(
         [
           [-hw, -hh],
@@ -1424,6 +1420,19 @@ export default function Planner({ email }: { email: string }) {
     () => stateQuery.data?.placements ?? [],
     [stateQuery.data],
   );
+  // Render order: beds (the Raised Bed and the modular bed pieces)
+  // draw FIRST, everything else above them — a bed's soil field
+  // must never cover a plant placed inside it (Jonathan,
+  // 2026-12-01: plants in the soil were hidden behind the soil
+  // layer in Top view). The sort is stable, so relative order
+  // inside each group is the placement order, as before.
+  const renderOrder = useMemo(() => {
+    const rank = (p: PlacementRow): number => {
+      const d = plantByType(p.plantType);
+      return d.bed || d.bedPiece ? 0 : 1;
+    };
+    return [...placements].sort((a, b) => rank(a) - rank(b));
+  }, [placements]);
   const wires = useMemo(
     () => stateQuery.data?.wires ?? [],
     [stateQuery.data],
@@ -1939,12 +1948,10 @@ export default function Planner({ email }: { email: string }) {
     ): boolean => {
       const world = screenToWorld(clientX, clientY);
       if (!world) return false;
-      // Bed pieces snap their CENTER to the 4 ft lattice so they
-      // tile edge-to-edge; everything else takes the half-foot snap.
-      const snap =
-        plantByType(type).bedPiece != null ? snapLattice : snapHalf;
-      const x = snap(world[0]);
-      const y = snap(world[1]);
+      // Everything snaps at half-foot increments — on a gridline
+      // or halfway between two (Jonathan, 2026-12-01).
+      const x = snapHalf(world[0]);
+      const y = snapHalf(world[1]);
       if (!inLot(x, y)) return false;
       addMutation.mutate({ plantType: type, x, y, rot, w, d });
       return true;
@@ -2702,9 +2709,7 @@ export default function Planner({ email }: { email: string }) {
         }
       } else if (d) {
         // Soft snap on release: the grabbed member settles onto the
-        // nearest half foot and the whole unit shifts with it. A
-        // grabbed BED PIECE instead settles onto the 4 ft lattice
-        // (its snap-together grid). The final positions are handed
+        // nearest half foot and the whole unit shifts with it. The final positions are handed
         // to React state in a single render and saved to the server
         // exactly once — the only save of the whole drag. A drag
         // that settles back where it started saves nothing.
@@ -2712,14 +2717,8 @@ export default function Planner({ email }: { email: string }) {
           g.members.find((m) => m.id === g.plantId) ?? g.members[0];
         const curAnchor = anchor ? d.cur[anchor.id] : undefined;
         if (anchor && curAnchor) {
-          const anchorRow = placements.find((pl) => pl.id === anchor.id);
-          const anchorSnap =
-            anchorRow != null &&
-            plantByType(anchorRow.plantType).bedPiece != null
-              ? snapLattice
-              : snapHalf;
-          const sx = anchorSnap(curAnchor.x) - curAnchor.x;
-          const sy = anchorSnap(curAnchor.y) - curAnchor.y;
+          const sx = snapHalf(curAnchor.x) - curAnchor.x;
+          const sy = snapHalf(curAnchor.y) - curAnchor.y;
           const final: Record<number, Transform> = {};
           let changed = false;
           for (const m of g.members) {
@@ -3229,14 +3228,6 @@ export default function Planner({ email }: { email: string }) {
   };
 
   // --- view controls ---------------------------------------------------------
-  const zoomButton = (factor: number) => {
-    const v = viewRef.current;
-    if (!v) return;
-    setView(
-      clampView(zoomAt(v, size.w / 2, size.h / 2, factor), size.w, size.h),
-    );
-  };
-
   const resetView = () => {
     if (size.w > 0) setView(fitView(size.w, size.h, viewRef.current?.rot ?? 0));
   };
@@ -3987,7 +3978,7 @@ export default function Planner({ email }: { email: string }) {
 
                 {/* Placed components: no text labels on the plan — the
                     icon/fill alone identifies each piece. */}
-                {placements.map((p) => {
+                {renderOrder.map((p) => {
                   const def = plantByType(p.plantType);
                   const t = liveOf(p);
                   const isSel = p.id === selectedId;
@@ -4405,22 +4396,6 @@ export default function Planner({ email }: { email: string }) {
             N↑
           </span>
         </div>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          className={`${btnCls} h-7 w-7 text-sm`}
-          onClick={() => zoomButton(1.3)}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom out"
-          className={`${btnCls} h-7 w-7 text-sm`}
-          onClick={() => zoomButton(1 / 1.3)}
-        >
-          −
-        </button>
         <button
           type="button"
           aria-label="Reset view"

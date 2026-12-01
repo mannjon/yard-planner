@@ -662,6 +662,18 @@ function buildRaisedBed(w: number, d: number): THREE.Group {
   soil.position.set(0, BED_SOIL_TOP / 2, 0);
   soil.receiveShadow = true;
   g.add(soil);
+  // Corner pavers: the real planter blocks, centered ON the corner
+  // points — never inset — so each block sits where two gridlines
+  // cross and the board ends slot into its middle notch (Jonathan,
+  // 2026-12-01). The same blocks the modular bed pieces use.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const paver = bedPaverMesh();
+      paver.position.x = sx * (w / 2);
+      paver.position.z = sz * (d / 2);
+      g.add(paver);
+    }
+  }
   return g;
 }
 
