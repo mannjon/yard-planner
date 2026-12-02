@@ -109,6 +109,13 @@ export interface PlantDef {
   art?: string;
   /** Size text shown on the tile / selected panel instead of "N′ spread". */
   sizeLabel?: string;
+  /** Short variety word shown on the drawer tile under the icon
+      (Jonathan, 2026-12-01): fruit trees carry their variety —
+      "Bartlett", "Fuyu" — one word where the variety allows it;
+      roses carry their name, shortened to the distinctive word
+      when the full name is too long for a tile. Assigned from
+      TILE_LABELS below, not per-def. */
+  label?: string;
   /** Plan fill color override (hardscape items). */
   fill?: string;
   /** Plan outline color override (hardscape items). */
@@ -632,6 +639,78 @@ const MODEL_BY_TYPE: Record<string, string> = {
 };
 for (const def of PLANTS) {
   def.model = MODEL_BY_TYPE[def.type] ?? MODEL_BY_ICON[def.icon];
+}
+
+// Drawer-tile variety labels (Jonathan, 2026-12-01): one word
+// where possible — "Bartlett", "Fuyu" — so a tile says WHICH
+// variety it is, not just which species or rose class. Roses
+// whose full name is too long for a tile use the distinctive
+// word (Charlene, Sandstorm, Ball Gown…).
+const TILE_LABELS: Record<string, string> = {
+  // Fruit trees: the variety.
+  "Apple — Fuji": "Fuji",
+  "Apple — Gala": "Gala",
+  "Apple — Liberty": "Liberty",
+  "Apple — Pink Lady": "Pink Lady",
+  "Apple — Wolf River": "Wolf River",
+  Apricot: "Apricot",
+  "Cherry, Tart — Montmorency": "Montmorency",
+  "Dwarf Red Mulberry": "Mulberry",
+  "Fuyu Persimmon": "Fuyu",
+  Jujube: "Jujube",
+  "Peach — Contender": "Contender",
+  "Pear — Bartlett": "Bartlett",
+  "Pear — Moonglow": "Moonglow",
+  "Pear — Shinseiki": "Shinseiki",
+  "Plum — AU Rosa": "Rosa",
+  Pawpaw: "Pawpaw",
+  // Roses: the name, shortened only where it cannot fit.
+  "Rose Bush": "Rose Bush",
+  "Classic Woman": "Classic Woman",
+  "French Lace": "French Lace",
+  "Earth Angel": "Earth Angel",
+  Bolero: "Bolero",
+  "Top Cream": "Top Cream",
+  "White O'Hara": "White O'Hara",
+  Eden: "Eden",
+  "Francis Meilland": "Meilland",
+  "Princesse Charlene de Monaco": "Charlene",
+  "Sweet Mademoiselle": "Mademoiselle",
+  "Sunbelt Savannah": "Savannah",
+  Pomponella: "Pomponella",
+  "Dee-Lish": "Dee-Lish",
+  "Parfuma Bliss": "Parfuma Bliss",
+  "Iceberg Duo": "Iceberg Duo",
+  "Rose Quartz Duo": "Rose Quartz",
+  "Peach Sunblaze": "Peach Sunblaze",
+  "Koko Loko": "Koko Loko",
+  "Connie's Sandstorm": "Sandstorm",
+  "Julia's Rose": "Julia's Rose",
+  "Romantica Ball Gown": "Ball Gown",
+  Mutabilis: "Mutabilis",
+  "Sweet Drift": "Sweet Drift",
+  "Popcorn Drift": "Popcorn Drift",
+  "Martha Stewart": "Martha Stewart",
+  "Héloïse-Grace": "Héloïse-Grace",
+  "Fashion Forward": "Fashion Forward",
+  "Sitting Pretty": "Sitting Pretty",
+  "Summer Romance": "Summer Romance",
+  "True Serenity": "True Serenity",
+  Poseidon: "Poseidon",
+  Neptune: "Neptune",
+  "Sterling Silver": "Sterling Silver",
+  "Rainy Blue": "Rainy Blue",
+  Michelangelo: "Michelangelo",
+  "Wilhelmina-Grace": "Wilhelmina",
+  Westerland: "Westerland",
+  "Cherry Parfait": "Cherry Parfait",
+  "Rock & Roll": "Rock & Roll",
+  "Grateful Dead": "Grateful Dead",
+  "Carefree Beauty": "Carefree Beauty",
+  "Friendly Purple": "Friendly Purple",
+};
+for (const def of PLANTS) {
+  def.label = TILE_LABELS[def.type];
 }
 
 export function plantByType(type: string): PlantDef {

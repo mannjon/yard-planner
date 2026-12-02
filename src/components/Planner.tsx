@@ -3550,6 +3550,39 @@ export default function Planner({ email }: { email: string }) {
             pointerEvents: "none",
           }}
         />
+      ) : def.label ? (
+        // Variety tiles (fruit trees + roses, 2026-12-01): the
+        // icon with its variety word under it, so the tile says
+        // WHICH variety it places — "Bartlett", "Fuyu", "Eden".
+        <span
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            pointerEvents: "none",
+          }}
+        >
+          <PlantIcon
+            icon={def.icon}
+            size={26}
+            color="#f2ecd9"
+            strokeWidth={1.5}
+            bloom={def.bloom}
+            bloom2={def.bloom2}
+          />
+          <span
+            style={{
+              marginTop: 2,
+              fontSize: 9,
+              lineHeight: 1.1,
+              color: "#f2ecd9",
+              textAlign: "center",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {def.label}
+          </span>
+        </span>
       ) : (
         <PlantIcon
           icon={def.icon}
