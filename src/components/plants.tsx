@@ -617,6 +617,18 @@ const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
   // old keys. Approved replacements live in MODEL_BY_TYPE below
   // (SKP apple + peach, approved from renders 2026-12-01); the
   // remaining tree slots stay EMPTY until he approves more.
+  // NO STAND-INS (Jonathan, 2026-12-01, absolute): "I do not
+  // want stand ins! If it can't be recognized it doesn't need
+  // to go in this app." A model is mapped ONLY where the model
+  // actually IS that plant (or its own species). Everything
+  // else stays EMPTY in 3D. Removed on this order: the
+  // anthurium foliage plant (was faking squash, cucumber,
+  // melon, cabbage, broccoli — "can't see the melons at all, I
+  // HATE this stupid looking foliage plant"), the celandine
+  // (was faking peppers — "peppers look like fucking
+  // flowers"), the leipoldtia mat (Drift roses), the quiver
+  // tree (tree roses, Tree Form Gardenia) and the potted-plant
+  // scan (Aloe). Do not re-add stand-in mappings.
   grapeVine: "oga-grape-vine",
   berryBush: "ph-othonna-single",
   shrub: "ph-shrub-04-crop",
@@ -624,19 +636,8 @@ const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
   roseFloribunda: "grab3d-rose",
   roseGrandiflora: "grab3d-rose",
   roseShrub: "grab3d-rose",
-  roseGroundcover: "ph-leipoldtia-crop",
   roseClimber: "grab3d-rose",
-  roseTree: "ph-quiver-tree-02",
-  squash: "ph-anthurium-crop",
-  cucumber: "ph-anthurium-crop",
-  // Garden batch (2026-12-01): the leafy crops share the
-  // anthurium stand-in like squash/cucumber; the root, pod and
-  // onion kinds have no honest model yet and stay empty in 3D.
-  melon: "ph-anthurium-crop",
-  cabbage: "ph-anthurium-crop",
-  broccoli: "ph-anthurium-crop",
   tomato: "vinish-tomato-plant",
-  pepper: "ph-celandine-crop",
   corn: "grab3d-corn-mature",
   sunflower: "vinish-sunflower",
   flower: "ph-celandine-crop",
@@ -645,13 +646,11 @@ const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
   grass: "ph-grass-medium-01",
   palm: "vinish-fan-palm",
   cactus: "grab3d-barrel-cactus",
-  aloe: "ph-potted-plant-04",
   fern: "vinish-fern",
 };
 const MODEL_BY_TYPE: Record<string, string> = {
   Poinsettia: "grab3d-poinsettia",
   "Pink Muhly Grass": "ph-grass-medium-02-crop",
-  "Tree Form Gardenia": "ph-quiver-tree-02",
   // Orchard trees from SketchUp 3D Warehouse .skp files,
   // converted with OpenSKP and approved by Jonathan from my
   // renders on 2026-12-01: the Yoshi Productions apple (big red
@@ -677,8 +676,26 @@ const MODEL_BY_TYPE: Record<string, string> = {
   // from renders — the SKP cherry skeletonized under decimation
   // and the SKP plum shows no fruit, so both were rejected.
 };
+// Types whose icon carries a model for a DIFFERENT plant of
+// that icon class — under the no-stand-ins rule these get no
+// model at all: the hydrangea is only the Annabelle Hydrangea
+// (not the azaleas, gardenias or the tea plant), the lavender
+// is only the generic Herb (not parsley or fennel), and the
+// grape vine is only grapes (not the hardy kiwi).
+const NO_MODEL_TYPES = new Set([
+  "Azalea — Jubilee",
+  "Azalea — White",
+  "Gardenia",
+  "Tree Form Gardenia",
+  "Tea Plant Camellia",
+  "Parsley",
+  "Fennel",
+  "Hardy Kiwi",
+]);
 for (const def of PLANTS) {
-  def.model = MODEL_BY_TYPE[def.type] ?? MODEL_BY_ICON[def.icon];
+  def.model = NO_MODEL_TYPES.has(def.type)
+    ? undefined
+    : MODEL_BY_TYPE[def.type] ?? MODEL_BY_ICON[def.icon];
 }
 
 // Drawer-tile variety labels (Jonathan, 2026-12-01): one word
