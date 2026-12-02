@@ -1378,6 +1378,12 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
       // proportions — fit the spread, capped at 0.85× spread tall
       // so no placement turns into a 50-year-old tree.
       return Math.min(byWidth, byHeight(def.diameter * 0.85));
+    case "cults-cherry":
+      // Cults3D cherry fill-in (Jonathan, 2026-12-02: "keep the
+      // cherry as a fill in for now, but it needs to be
+      // smaller"): fit by height only, 0.7× the spread — a young
+      // tart cherry, well under the model's ball-canopy width.
+      return byHeight(def.diameter * 0.7);
     default:
       return byWidth;
   }

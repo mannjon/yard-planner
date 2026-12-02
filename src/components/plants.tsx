@@ -656,6 +656,13 @@ const MODEL_BY_TYPE: Record<string, string> = {
   // renders on 2026-12-01: the Yoshi Productions apple (big red
   // apples, open canopy) serves every apple variety and the
   // generic Fruit Tree; Sunny's peach serves the Contender.
+  // Cherry fill-in (Jonathan, 2026-12-02): the Cults3D cherry
+  // by diateh (CULTS PU — Private Use), converted from its 3MF;
+  // diorama disc removed, basic green/brown coloring applied
+  // here (the 3MF's cherries are paint, not geometry). Kept as
+  // a fill-in "for now" on his order despite the toy form, and
+  // scaled smaller in Yard3D (0.7× spread tall).
+  "Cherry, Tart — Montmorency": "cults-cherry",
   "Fruit Tree": "skp-apple",
   "Apple — Fuji": "skp-apple",
   "Apple — Gala": "skp-apple",

@@ -67,3 +67,13 @@ Downloaded under the 3D Warehouse terms of use; converted from
 - skp-pear.glb — "Pear tree 3d" by Sunny (ground planes and a
   detached leaf cluster removed; leaf colors deepened)
   https://3dwarehouse.sketchup.com/model/u4dc89892-9748-41df-9bb7-6ab701d7353e/Pear-tree-3d
+
+## Cults3D
+
+- cults-cherry.glb — "Cherry Tree with Cherries" by diateh,
+  license CULTS PU (Private Use). Converted from the free 3MF;
+  the sculpted diorama base was removed and flat green/brown
+  coloring applied (the model's cherries are surface paint,
+  not geometry). Used as a temporary fill-in at the user's
+  direction (2026-12-02).
+  https://cults3d.com/en/3d-model/game/cherry-tree-with-cherries-realistic-sweet-cherry-fruit-tree-miniature
