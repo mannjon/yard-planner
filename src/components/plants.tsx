@@ -48,6 +48,12 @@ export type PlantIconName =
   | "tomato"
   | "cucumber"
   | "pepper"
+  | "melon"
+  | "carrot"
+  | "onion"
+  | "cabbage"
+  | "broccoli"
+  | "pod"
   | "sunflower"
   | "corn"
   | "flower"
@@ -275,6 +281,34 @@ export const PLANTS: PlantDef[] = [
   { type: "Corn", diameter: 1, icon: "corn" },
   { type: "Flower", diameter: 1, icon: "flower" },
   { type: "Herb", diameter: 1, icon: "herb" },
+  // Garden batch (Jonathan's list, 2026-12-01): the vegetables,
+  // melons, peppers, tomatoes and garden crops he grows, as their
+  // own components. Diameters are typical mature spreads in feet
+  // (flagged to him for correction). Blueberry / Raspberry /
+  // Blackberry from the same list already exist (Shokudex defs).
+  { type: "Watermelon", diameter: 6, icon: "melon" },
+  { type: "Cantaloupe", diameter: 4, icon: "melon" },
+  { type: "Zucchini", diameter: 3, icon: "squash" },
+  { type: "Bell Pepper", diameter: 1.5, icon: "pepper" },
+  { type: "Cayenne Pepper", diameter: 1.5, icon: "pepper" },
+  { type: "Jalapeño", diameter: 1.5, icon: "pepper" },
+  { type: "Carrot", diameter: 1, icon: "carrot" },
+  { type: "Onion", diameter: 1, icon: "onion" },
+  { type: "Green Onion", diameter: 1, icon: "onion" },
+  { type: "Cabbage", diameter: 2, icon: "cabbage" },
+  { type: "Cauliflower", diameter: 2, icon: "cabbage" },
+  { type: "Red Cabbage", diameter: 2, icon: "cabbage" },
+  { type: "Parsley", diameter: 1.25, icon: "herb" },
+  { type: "Fennel", diameter: 1.5, icon: "herb" },
+  { type: "Okra", diameter: 2, icon: "pod", h: 5 },
+  { type: "Tea Plant Camellia", diameter: 3.5, icon: "bloomShrub", h: 4 },
+  { type: "Hardy Kiwi", diameter: 8, icon: "grapeVine" },
+  { type: "Broccoli", diameter: 2, icon: "broccoli" },
+  { type: "Peas", diameter: 2, icon: "pod" },
+  { type: "Green Beans", diameter: 2, icon: "pod" },
+  { type: "Cherry Tomato", diameter: 2.5, icon: "tomato" },
+  { type: "Purple Tomato", diameter: 3, icon: "tomato" },
+  { type: "Yellow Tomato", diameter: 3, icon: "tomato" },
   // Shokudex plants (added 2026-11-28 at Jonathan's request): every
   // plant in the Shokudex (repo mannjon/shokudex — index.html roster
   // plus the landscaping-sun-planner.html set). Diameter is the
@@ -595,6 +629,12 @@ const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
   roseTree: "ph-quiver-tree-02",
   squash: "ph-anthurium-crop",
   cucumber: "ph-anthurium-crop",
+  // Garden batch (2026-12-01): the leafy crops share the
+  // anthurium stand-in like squash/cucumber; the root, pod and
+  // onion kinds have no honest model yet and stay empty in 3D.
+  melon: "ph-anthurium-crop",
+  cabbage: "ph-anthurium-crop",
+  broccoli: "ph-anthurium-crop",
   tomato: "vinish-tomato-plant",
   pepper: "ph-celandine-crop",
   corn: "grab3d-corn-mature",
@@ -664,6 +704,31 @@ const TILE_LABELS: Record<string, string> = {
   "Pear — Shinseiki": "Shinseiki",
   "Plum — AU Rosa": "Rosa",
   Pawpaw: "Pawpaw",
+  // Garden batch (2026-12-01): the crop name, one word where
+  // the kind allows it (Bell / Cayenne / Cherry / Purple…).
+  Watermelon: "Watermelon",
+  Cantaloupe: "Cantaloupe",
+  Zucchini: "Zucchini",
+  "Bell Pepper": "Bell",
+  "Cayenne Pepper": "Cayenne",
+  "Jalapeño": "Jalapeño",
+  Carrot: "Carrots",
+  Onion: "Onions",
+  "Green Onion": "Green Onions",
+  Cabbage: "Cabbage",
+  Cauliflower: "Cauliflower",
+  "Red Cabbage": "Red Cabbage",
+  Parsley: "Parsley",
+  Fennel: "Fennel",
+  Okra: "Okra",
+  "Tea Plant Camellia": "Tea Plant",
+  "Hardy Kiwi": "Kiwi",
+  Broccoli: "Broccoli",
+  Peas: "Peas",
+  "Green Beans": "Green Beans",
+  "Cherry Tomato": "Cherry",
+  "Purple Tomato": "Purple",
+  "Yellow Tomato": "Yellow",
   // Roses: the name, shortened only where it cannot fit.
   "Rose Bush": "Rose Bush",
   "Classic Woman": "Classic Woman",
@@ -807,15 +872,42 @@ const CATEGORY_TYPES: { name: string; types: string[] }[] = [
       "Raspberry",
       "Grape Vine",
       "Grape — Moon Drop",
+      "Hardy Kiwi",
     ],
   },
   {
     name: "Garden",
-    types: ["Squash", "Tomato", "Cucumber", "Pepper", "Corn"],
+    types: [
+      "Squash",
+      "Tomato",
+      "Cucumber",
+      "Pepper",
+      "Corn",
+      "Watermelon",
+      "Cantaloupe",
+      "Zucchini",
+      "Bell Pepper",
+      "Cayenne Pepper",
+      "Jalapeño",
+      "Carrot",
+      "Onion",
+      "Green Onion",
+      "Cabbage",
+      "Cauliflower",
+      "Red Cabbage",
+      "Okra",
+      "Tea Plant Camellia",
+      "Broccoli",
+      "Peas",
+      "Green Beans",
+      "Cherry Tomato",
+      "Purple Tomato",
+      "Yellow Tomato",
+    ],
   },
   {
     name: "Herbs",
-    types: ["Herb"],
+    types: ["Herb", "Parsley", "Fennel"],
   },
   {
     name: "Shrubs",
@@ -996,6 +1088,58 @@ const GLYPHS: Record<
       <path d="M8.8 9.5 H15.2" />
       <path d="M9.2 9.5 C8.2 13 8.8 17.5 12 20 C15.2 17.5 15.8 13 14.8 9.5 Z" />
       <path d="M12 11 V17.5" />
+    </>
+  ),
+  melon: (
+    <>
+      <circle cx="12" cy="13" r="7.5" />
+      <path d="M12 5.5 C9.5 9 9.5 17 12 20.5" />
+      <path d="M12 5.5 C14.5 9 14.5 17 12 20.5" />
+      <path d="M12 5.5 C12.2 4 13 3.2 14.2 2.8" />
+    </>
+  ),
+  carrot: (
+    <>
+      <path d="M10 8.5 H14 L12.6 20.3 C12.4 21.2 11.6 21.2 11.4 20.3 Z" />
+      <path d="M12 8.5 C11.8 6 10.6 4.2 8.6 3.6" />
+      <path d="M12 8.5 C12.2 5.8 13.4 4 15.4 3.2" />
+      <path d="M12 8.5 V3.4" />
+      <path d="M10.8 13 H13.4" />
+      <path d="M11.2 16.5 H13" />
+    </>
+  ),
+  onion: (
+    <>
+      <path d="M12 8.5 C15.3 10.3 16.8 12.7 16.8 15.4 C16.8 18.7 14.7 20.8 12 20.8 C9.3 20.8 7.2 18.7 7.2 15.4 C7.2 12.7 8.7 10.3 12 8.5 Z" />
+      <path d="M12 8.5 C11.2 6.2 11.4 4.2 12.6 3" />
+      <path d="M12 11.5 C10.9 13.4 10.4 15.2 10.4 17.6" />
+      <path d="M12 11.5 C13.1 13.4 13.6 15.2 13.6 17.6" />
+    </>
+  ),
+  cabbage: (
+    <>
+      <circle cx="12" cy="13" r="8" />
+      <path d="M12 6.4 C10.4 8.6 10.4 11.2 12 13.4 C13.6 11.2 13.6 8.6 12 6.4 Z" />
+      <path d="M5.6 11.2 C8.2 9.8 10.2 10.6 12 12.4 C13.8 10.6 15.8 9.8 18.4 11.2" />
+      <path d="M6.6 16 C9.2 14.8 11 15.4 12 17 C13 15.4 14.8 14.8 17.4 16" />
+    </>
+  ),
+  broccoli: (
+    <>
+      <path d="M10.8 21 L11.5 13.8 H12.5 L13.2 21" />
+      <circle cx="8.6" cy="10.6" r="2.6" />
+      <circle cx="12" cy="8.6" r="2.9" />
+      <circle cx="15.4" cy="10.6" r="2.6" />
+      <circle cx="10.3" cy="11.9" r="2.3" />
+      <circle cx="13.7" cy="11.9" r="2.3" />
+    </>
+  ),
+  pod: (
+    <>
+      <path d="M7.2 3.6 C6.2 9.2 8.7 16.6 16.1 20.1 C17.1 20.6 18.1 19.7 17.6 18.7 C14.6 12.1 11.1 6.6 8.7 3.3 C8.2 2.7 7.4 2.9 7.2 3.6 Z" />
+      <circle cx="10.4" cy="9.6" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="12.7" cy="13.1" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="14.7" cy="16.3" r="0.9" fill="currentColor" stroke="none" />
     </>
   ),
   sunflower: (
