@@ -1363,9 +1363,12 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
     case "vinish-sunflower":
       return byHeight(6);
     case "grab3d-corn-mature":
-      // A corn stalk's footprint says nothing about its height;
-      // fit to a mature stalk height instead.
-      return byHeight(6.5);
+      // A single stalk (tassel + one ear). It was fitted to
+      // 6.5 ft, which towered over everything else in the
+      // garden (Jonathan, 2026-12-03: "waaaaay too big"). Fit
+      // to 4.5 ft — still the tallest garden crop, in
+      // proportion with the beds around it.
+      return byHeight(4.5);
     case "ph-quiver-tree-01":
       // Narrow aloe-tree form used as one of the fruit-tree
       // forms: width-fit, but capped so it never towers past
