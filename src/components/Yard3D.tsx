@@ -1381,6 +1381,18 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
       // proportions — fit the spread, capped at 0.85× spread tall
       // so no placement turns into a 50-year-old tree.
       return Math.min(byWidth, byHeight(def.diameter * 0.85));
+    case "sf-cabbage":
+      // The model is the cabbage HEAD alone, while the def's
+      // 2 ft is the whole plant's spread — fitting the head to
+      // the full spread made a 2 ft head (Jonathan, 2026-12-03:
+      // "Cabbage is way too big"). Head fits to half the spread.
+      return byWidth * 0.5;
+    case "sf-pepper":
+      // The chili plant's canopy is airy, so at footprint width
+      // its mass read tiny (Jonathan, 2026-12-03: "Pepper too
+      // small"). Grown half again past the footprint; a bushy
+      // pepper overhangs its circle a little, like the real one.
+      return byWidth * 1.5;
     case "cults-cherry":
       // Cults3D cherry fill-in (Jonathan, 2026-12-02: "keep the
       // cherry as a fill in for now, but it needs to be
