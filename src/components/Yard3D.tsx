@@ -1374,6 +1374,9 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
     case "skp-apple":
     case "skp-peach":
     case "skp-pear":
+    case "sf-persimmon":
+    case "sf-mulberry":
+    case "sf-jujube":
       // SketchUp orchard trees (approved 2026-12-01): young-tree
       // proportions — fit the spread, capped at 0.85× spread tall
       // so no placement turns into a 50-year-old tree.

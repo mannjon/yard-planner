@@ -77,3 +77,25 @@ Downloaded under the 3D Warehouse terms of use; converted from
   not geometry). Used as a temporary fill-in at the user's
   direction (2026-12-02).
   https://cults3d.com/en/3d-model/game/cherry-tree-with-cherries-realistic-sweet-cherry-fruit-tree-miniature
+
+## Sketchfab — CC Attribution (CC BY)
+
+Downloaded from Sketchfab under CC BY; authors credited here as
+the license requires. Textures downscaled to 2048px where the
+originals were 4096px; the pepper's serving dish and the pea's
+terracotta pot were removed at the user's direction.
+
+- sf-persimmon.glb — "Blender柿树 (Diospyros Kaki)" by UESReseach
+  https://sketchfab.com/3d-models/blenderdiospyros-kaki-d0f0a39fafca4adaad7736bbd501aa2e
+- sf-mulberry.glb — "Blender桑树 (Morus Alba)" by UESReseach
+  https://sketchfab.com/3d-models/blendermorus-alba-d8667940e936426aada4c1ef7faf0140
+- sf-jujube.glb — "Blender枣树 (Zizyphus Jujuba Mill)" by UESReseach
+  https://sketchfab.com/3d-models/blenderzizyphus-jujuba-mill-4ddc534a2ae04efe9aa09ad4c3354e6e
+- sf-cabbage.glb — "Savoy Cabbage" by marcovolino
+  https://sketchfab.com/3d-models/savoy-cabbage-4cc04b1efc7844a2b14a87b3b4add58c
+- sf-pepper.glb — "Spicy pepper" by ellievaskali
+  https://sketchfab.com/3d-models/spicy-pepper-0a83dc1c9cc440c28a39be727ef52587
+- sf-watermelon.glb — "Watermelon Bush" by FixIK* (@demynkyl)
+  https://sketchfab.com/3d-models/watermelon-bush-806bf365ccf24fe498dced58695cad99
+- sf-pea.glb — "Pea Plant" by mj.artsi
+  https://sketchfab.com/3d-models/pea-plant-782c72ae75934a6d8b437c81feee0855

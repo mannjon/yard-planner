@@ -676,6 +676,21 @@ const MODEL_BY_TYPE: Record<string, string> = {
   "Pear — Bartlett": "skp-pear",
   "Pear — Moonglow": "skp-pear",
   "Pear — Shinseiki": "skp-pear",
+  // Sketchfab CC-BY models, downloaded with Jonathan's account
+  // and approved by him from my renders on 2026-12-02: UESReseach
+  // persimmon / mulberry / jujube trees (fruit confirmed visible
+  // in renders), marcovolino's Savoy cabbage scan, ellievaskali's
+  // chili pepper (long red chilies — the Cayenne only; the dish
+  // it sat in was cut out on his order), FixIK's watermelon vine
+  // (two striped melons), mj.artsi's pea vine (its terracotta pot
+  // and roots were removed on his order; the trellis stick stays).
+  "Fuyu Persimmon": "sf-persimmon",
+  "Dwarf Red Mulberry": "sf-mulberry",
+  Jujube: "sf-jujube",
+  "Cayenne Pepper": "sf-pepper",
+  Watermelon: "sf-watermelon",
+  Cabbage: "sf-cabbage",
+  Peas: "sf-pea",
   // The other fruit trees and the Podocarpus had scanned/
   // stylized tree models here until 2026-12-01, when Jonathan
   // ordered the trees removed and restarted (see MODEL_BY_ICON
