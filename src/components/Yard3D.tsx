@@ -1384,9 +1384,16 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
     case "sf-cabbage":
       // The model is the cabbage HEAD alone, while the def's
       // 2 ft is the whole plant's spread — fitting the head to
-      // the full spread made a 2 ft head (Jonathan, 2026-12-03:
-      // "Cabbage is way too big"). Head fits to half the spread.
-      return byWidth * 0.5;
+      // the full spread made a 2 ft head, and half the spread
+      // was still too big (Jonathan, 2026-12-03). A savoy head
+      // is 6–8 inches: fit it to 0.3× the spread.
+      return byWidth * 0.3;
+    case "sf-watermelon":
+      // The vine model's melons are oversized for its spread —
+      // fitted to the full 6 ft circle they ran ~2.4 ft long
+      // (Jonathan, 2026-12-03: "Watermelon too large"). At
+      // 0.6× the melons are ~1.4 ft, true to size.
+      return byWidth * 0.6;
     case "sf-pepper":
       // The chili plant's canopy is airy, so at footprint width
       // its mass read tiny (Jonathan, 2026-12-03: "Pepper too
