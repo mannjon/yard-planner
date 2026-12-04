@@ -3530,6 +3530,11 @@ export default function Planner({ email }: { email: string }) {
         borderRadius: 5,
         boxShadow: "3px 3px 0 0 #262626",
         touchAction: "pan-y",
+        // Incomplete plants (no 3D model of their own) stay in
+        // the list but grayed out (Jonathan, 2026-12-03).
+        ...(def.incomplete
+          ? { opacity: 0.42, filter: "grayscale(1)" }
+          : {}),
       }}
       onPointerDown={(e) => onTilePointerDown(e, def.type)}
     >

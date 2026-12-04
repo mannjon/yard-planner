@@ -78,7 +78,40 @@ export type PlantIconName =
   | "bedCorner"
   | "bedSide"
   | "bedMiddle"
-  | "brick";
+  | "brick"
+  // Produce / plant pictograms (2026-12-03): every plant gets
+  // its OWN picture — the fruit or produce for edibles, the
+  // flower, leaf or plant for the rest. No generic class icons.
+  | "grapes"
+  | "kiwi"
+  | "berryCluster"
+  | "blackberry"
+  | "blueberry"
+  | "raspberry"
+  | "leafyBush"
+  | "croton"
+  | "camellia"
+  | "hydrangea"
+  | "azaleaPink"
+  | "azaleaWhite"
+  | "gardenia"
+  | "gardeniaTree"
+  | "distylium"
+  | "yew"
+  | "podocarpus"
+  | "dwarfYew"
+  | "pampas"
+  | "muhly"
+  | "poinsettia"
+  | "parsley"
+  | "fennel"
+  | "leaf"
+  | "cantaloupe"
+  | "greenOnion"
+  | "cauliflower"
+  | "zucchini"
+  | "beans"
+  | "okra";
 
 export interface PlantDef {
   type: string;
@@ -153,6 +186,9 @@ export interface PlantDef {
    * procedurally instead.
    */
   model?: string;
+  /** True when the plant has no 3D model of its own — its
+      drawer tile renders grayed out (set after CATEGORIES). */
+  incomplete?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -267,11 +303,11 @@ export const BED_PIECE_CORNERS: Record<BedPieceKind, BedCornerName[]> = {
 };
 
 export const PLANTS: PlantDef[] = [
-  { type: "Shade Tree", diameter: 15, icon: "shadeTree" },
+  { type: "Shade Tree", diameter: 15, icon: "leaf" },
   { type: "Fruit Tree", diameter: 12, icon: "apple", bloom: "#C93327" },
-  { type: "Grape Vine", diameter: 6, icon: "grapeVine" },
-  { type: "Berry Bush", diameter: 4, icon: "berryBush" },
-  { type: "Shrub", diameter: 3, icon: "shrub" },
+  { type: "Grape Vine", diameter: 6, icon: "grapes", bloom: "#6E2A5A" },
+  { type: "Berry Bush", diameter: 4, icon: "berryCluster" },
+  { type: "Shrub", diameter: 3, icon: "leafyBush" },
   { type: "Rose Bush", diameter: 3, icon: "roseShrub", roseType: "Shrub", colorGroup: "Red & Deep Pink", bloom: "#C21847", h: 3.5 },
   { type: "Squash", diameter: 3, icon: "squash" },
   { type: "Tomato", diameter: 2, icon: "tomato" },
@@ -287,69 +323,69 @@ export const PLANTS: PlantDef[] = [
   // (flagged to him for correction). Blueberry / Raspberry /
   // Blackberry from the same list already exist (Shokudex defs).
   { type: "Watermelon", diameter: 6, icon: "melon" },
-  { type: "Cantaloupe", diameter: 4, icon: "melon" },
-  { type: "Zucchini", diameter: 3, icon: "squash" },
-  { type: "Bell Pepper", diameter: 1.5, icon: "pepper" },
-  { type: "Cayenne Pepper", diameter: 1.5, icon: "pepper" },
-  { type: "Jalapeño", diameter: 1.5, icon: "pepper" },
+  { type: "Cantaloupe", diameter: 4, icon: "cantaloupe" },
+  { type: "Zucchini", diameter: 3, icon: "zucchini" },
+  { type: "Bell Pepper", diameter: 1.5, icon: "pepper", bloom: "#D43A2F" },
+  { type: "Cayenne Pepper", diameter: 1.5, icon: "pepper", bloom: "#C22A1E" },
+  { type: "Jalapeño", diameter: 1.5, icon: "pepper", bloom: "#2F7A2E" },
   { type: "Carrot", diameter: 1, icon: "carrot" },
   { type: "Onion", diameter: 1, icon: "onion" },
-  { type: "Green Onion", diameter: 1, icon: "onion" },
+  { type: "Green Onion", diameter: 1, icon: "greenOnion" },
   { type: "Cabbage", diameter: 2, icon: "cabbage" },
-  { type: "Cauliflower", diameter: 2, icon: "cabbage" },
-  { type: "Red Cabbage", diameter: 2, icon: "cabbage" },
-  { type: "Parsley", diameter: 1.25, icon: "herb" },
-  { type: "Fennel", diameter: 1.5, icon: "herb" },
-  { type: "Okra", diameter: 2, icon: "pod", h: 5 },
-  { type: "Tea Plant Camellia", diameter: 3.5, icon: "bloomShrub", h: 4 },
-  { type: "Hardy Kiwi", diameter: 8, icon: "grapeVine" },
+  { type: "Cauliflower", diameter: 2, icon: "cauliflower" },
+  { type: "Red Cabbage", diameter: 2, icon: "cabbage", bloom: "#8E3A5A" },
+  { type: "Parsley", diameter: 1.25, icon: "parsley" },
+  { type: "Fennel", diameter: 1.5, icon: "fennel" },
+  { type: "Okra", diameter: 2, icon: "okra", h: 5 },
+  { type: "Tea Plant Camellia", diameter: 3.5, icon: "camellia", h: 4 },
+  { type: "Hardy Kiwi", diameter: 8, icon: "kiwi" },
   { type: "Broccoli", diameter: 2, icon: "broccoli" },
   { type: "Peas", diameter: 2, icon: "pod" },
-  { type: "Green Beans", diameter: 2, icon: "pod" },
+  { type: "Green Beans", diameter: 2, icon: "beans" },
   { type: "Cherry Tomato", diameter: 2.5, icon: "tomato" },
-  { type: "Purple Tomato", diameter: 3, icon: "tomato" },
-  { type: "Yellow Tomato", diameter: 3, icon: "tomato" },
+  { type: "Purple Tomato", diameter: 3, icon: "tomato", bloom: "#6E3A5E" },
+  { type: "Yellow Tomato", diameter: 3, icon: "tomato", bloom: "#E8B93E" },
   // Shokudex plants (added 2026-11-28 at Jonathan's request): every
   // plant in the Shokudex (repo mannjon/shokudex — index.html roster
   // plus the landscaping-sun-planner.html set). Diameter is the
   // midpoint of the dex's mature width range in feet; the six
   // sun-planner-only plants use that file's width.
-  { type: "Annabelle Hydrangea", diameter: 5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/hydrangea-annabelle-mature.jpg" },
+  { type: "Annabelle Hydrangea", diameter: 5, icon: "hydrangea", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/hydrangea-annabelle-mature.jpg" },
   { type: "Apple — Fuji", diameter: 16.5, icon: "apple", bloom: "#D43A2F" },
   { type: "Apple — Gala", diameter: 15, icon: "apple", bloom: "#E0583A" },
   { type: "Apple — Liberty", diameter: 13.5, icon: "apple", bloom: "#B01E28" },
   { type: "Apple — Pink Lady", diameter: 13.5, icon: "apple", bloom: "#E2607A" },
   { type: "Apple — Wolf River", diameter: 20, icon: "apple", bloom: "#C93327" },
   { type: "Apricot", diameter: 17.5, icon: "apricot", bloom: "#F08A2E" },
-  { type: "Azalea — Jubilee", diameter: 4, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/azalea-jubilee-mature.jpg" },
-  { type: "Azalea — White", diameter: 3.5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/azalea-white-mature.jpg" },
-  { type: "Blackberry", diameter: 5, icon: "berryBush", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/blackberry-mature.jpg" },
-  { type: "Blueberry", diameter: 6, icon: "berryBush", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/blueberry-mature.jpg" },
+  { type: "Azalea — Jubilee", diameter: 4, icon: "azaleaPink", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/azalea-jubilee-mature.jpg" },
+  { type: "Azalea — White", diameter: 3.5, icon: "azaleaWhite", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/azalea-white-mature.jpg" },
+  { type: "Blackberry", diameter: 5, icon: "blackberry", bloom: "#241426", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/blackberry-mature.jpg" },
+  { type: "Blueberry", diameter: 6, icon: "blueberry", bloom: "#46689C", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/blueberry-mature.jpg" },
   { type: "Cherry, Tart — Montmorency", diameter: 17.5, icon: "cherry", bloom: "#D42B2B" },
-  { type: "Cinnamon Girl", diameter: 3.5, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/cinnamon-girl-mature.jpg" },
+  { type: "Cinnamon Girl", diameter: 3.5, icon: "distylium", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/cinnamon-girl-mature.jpg" },
   { type: "Dwarf Red Mulberry", diameter: 8, icon: "mulberry", bloom: "#7A2438" },
   { type: "Fuyu Persimmon", diameter: 22.5, icon: "persimmon", bloom: "#E8711A" },
-  { type: "Gardenia", diameter: 5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/gardenia-mature.jpg" },
-  { type: "Grape — Moon Drop", diameter: 16, icon: "grapeVine", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/grape-moondrop-mature.jpg" },
-  { type: "Japanese Yew", diameter: 10, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/yew-japanese-mature.jpg" },
+  { type: "Gardenia", diameter: 5, icon: "gardenia", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/gardenia-mature.jpg" },
+  { type: "Grape — Moon Drop", diameter: 16, icon: "grapes", bloom: "#33244A", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/grape-moondrop-mature.jpg" },
+  { type: "Japanese Yew", diameter: 10, icon: "yew", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/yew-japanese-mature.jpg" },
   { type: "Jujube", diameter: 15, icon: "jujube", bloom: "#9A5A30" },
-  { type: "Pampas Grass", diameter: 5, icon: "grass", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pampas-mature.jpg" },
+  { type: "Pampas Grass", diameter: 5, icon: "pampas", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/pampas-mature.jpg" },
   { type: "Peach — Contender", diameter: 13.5, icon: "peach", bloom: "#EE8B5F" },
   { type: "Pear — Bartlett", diameter: 15.5, icon: "pear", bloom: "#C9C25E" },
   { type: "Pear — Moonglow", diameter: 13.5, icon: "pear", bloom: "#E3C94F" },
   { type: "Pear — Shinseiki", diameter: 12.5, icon: "pear", bloom: "#D8CF6A" },
-  { type: "Pink Muhly Grass", diameter: 2.5, icon: "grass", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/muhly-pink-mature.jpg" },
+  { type: "Pink Muhly Grass", diameter: 2.5, icon: "muhly", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/muhly-pink-mature.jpg" },
   { type: "Plum — AU Rosa", diameter: 16.5, icon: "plum", bloom: "#8E2F4A" },
-  { type: "Podocarpus — Roman Candle", diameter: 2.5, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/podocarpus-romancandle-mature.jpg" },
-  { type: "Pringle Dwarf Yew", diameter: 3.5, icon: "evergreen", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/yew-pringle-mature.jpg" },
-  { type: "Raspberry", diameter: 4, icon: "berryBush", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/raspberry-mature.jpg" },
-  { type: "Tree Form Gardenia", diameter: 2.5, icon: "bloomShrub", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/gardenia-tree-mature.jpg" },
+  { type: "Podocarpus — Roman Candle", diameter: 2.5, icon: "podocarpus", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/podocarpus-romancandle-mature.jpg" },
+  { type: "Pringle Dwarf Yew", diameter: 3.5, icon: "dwarfYew", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/yew-pringle-mature.jpg" },
+  { type: "Raspberry", diameter: 4, icon: "raspberry", bloom: "#C2264B", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/raspberry-mature.jpg" },
+  { type: "Tree Form Gardenia", diameter: 2.5, icon: "gardeniaTree", art: "https://raw.githubusercontent.com/mannjon/shokudex/main/gardenia-tree-mature.jpg" },
   { type: "Pawpaw", diameter: 15, icon: "pawpawFruit", bloom: "#B9C25A" },
   { type: "Majesty Palm", diameter: 8, icon: "palm" },
-  { type: "Croton", diameter: 3, icon: "shrub" },
+  { type: "Croton", diameter: 3, icon: "croton" },
   { type: "Potted Cacti", diameter: 2, icon: "cactus" },
   { type: "Aloe", diameter: 2, icon: "aloe" },
-  { type: "Poinsettia", diameter: 1.5, icon: "flower", h: 1.75 },
+  { type: "Poinsettia", diameter: 1.5, icon: "poinsettia", h: 1.75 },
   { type: "Fern", diameter: 2, icon: "fern" },
   // Roses from the Front Vegetable Garden Rose Plan (added 2026-11-28
   // at Jonathan's request). Diameter is the midpoint of the plan's
@@ -629,21 +665,26 @@ const MODEL_BY_ICON: Partial<Record<PlantIconName, string>> = {
   // flowers"), the leipoldtia mat (Drift roses), the quiver
   // tree (tree roses, Tree Form Gardenia) and the potted-plant
   // scan (Aloe). Do not re-add stand-in mappings.
-  grapeVine: "oga-grape-vine",
-  berryBush: "ph-othonna-single",
-  shrub: "ph-shrub-04-crop",
-  roseHybridTea: "grab3d-rose",
-  roseFloribunda: "grab3d-rose",
-  roseGrandiflora: "grab3d-rose",
-  roseShrub: "grab3d-rose",
-  roseClimber: "grab3d-rose",
-  tomato: "vinish-tomato-plant",
+  // NO SHARED MODELS (Jonathan, 2026-12-03, absolute): "Delete
+  // ALL of the plants that reuse the same exact model. That is
+  // totally fucking useless." A model may serve exactly ONE
+  // plant — the plant it actually is. Removed on this order:
+  // the Grab3D rose (was serving 39 roses), the OGA grape vine
+  // (Grape Vine + Moon Drop — also "too dark to see" and the
+  // wrong grape), the othonna stem (Berry Bush + Blackberry +
+  // Blueberry + Raspberry — it has no berries on it at all),
+  // the shrub scan (Shrub + Croton — "that stupid bush I don't
+  // know what it is"), and the tomato plant (4 tomato defs).
+  // Those plants stay in the list, GRAYED OUT in the drawer
+  // (def.incomplete), until each gets its OWN model. The
+  // icon mappings below survive only because each serves a
+  // single plant: the hydrangea reaches only the Annabelle
+  // (NO_MODEL_TYPES blocks the other bloomShrub defs), the
+  // lavender only the generic Herb, the grass only the Pampas.
   corn: "grab3d-corn-mature",
   sunflower: "vinish-sunflower",
   flower: "ph-celandine-crop",
   herb: "grab3d-lavender-bush",
-  bloomShrub: "grab3d-hydrangea",
-  grass: "ph-grass-medium-01",
   palm: "vinish-fan-palm",
   cactus: "grab3d-barrel-cactus",
   fern: "vinish-fern",
@@ -663,19 +704,11 @@ const MODEL_BY_TYPE: Record<string, string> = {
   // a fill-in "for now" on his order despite the toy form, and
   // scaled smaller in Yard3D (0.7× spread tall).
   "Cherry, Tart — Montmorency": "cults-cherry",
-  "Fruit Tree": "skp-apple",
-  "Apple — Fuji": "skp-apple",
-  "Apple — Gala": "skp-apple",
-  "Apple — Liberty": "skp-apple",
-  "Apple — Pink Lady": "skp-apple",
-  "Apple — Wolf River": "skp-apple",
+  // SKP apple (6 defs) and SKP pear (3 defs) REMOVED
+  // 2026-12-03 under the no-shared-models order above — one
+  // tree cannot be five varieties. The peach stays: it serves
+  // only the Contender, the variety it was modeled as.
   "Peach — Contender": "skp-peach",
-  // Sunny's pear, fixed by me and approved by Jonathan from the
-  // clean render on 2026-12-01: ground planes and a rogue leaf
-  // cluster deleted, leaf materials deepened to a real green.
-  "Pear — Bartlett": "skp-pear",
-  "Pear — Moonglow": "skp-pear",
-  "Pear — Shinseiki": "skp-pear",
   // Sketchfab CC-BY models, downloaded with Jonathan's account
   // and approved by him from my renders on 2026-12-02: UESReseach
   // persimmon / mulberry / jujube trees (fruit confirmed visible
@@ -691,6 +724,11 @@ const MODEL_BY_TYPE: Record<string, string> = {
   Watermelon: "sf-watermelon",
   Cabbage: "sf-cabbage",
   Peas: "sf-pea",
+  // Single-plant icon models, moved here when their defs got
+  // their own pictogram icons (2026-12-03): the hydrangea IS
+  // the Annabelle, the grass clump serves only the Pampas.
+  "Annabelle Hydrangea": "grab3d-hydrangea",
+  "Pampas Grass": "ph-grass-medium-01",
   // The other fruit trees and the Podocarpus had scanned/
   // stylized tree models here until 2026-12-01, when Jonathan
   // ordered the trees removed and restarted (see MODEL_BY_ICON
@@ -991,6 +1029,20 @@ export const PLANT_CATEGORIES: PlantCategory[] = CATEGORY_TYPES.map(
   }),
 );
 
+// Incomplete plants (Jonathan, 2026-12-03): a plant with no 3D
+// model of its own stays in the drawer list but GRAYED OUT, so
+// its state is honest instead of silently showing nothing (or
+// worse, a shared stand-in) in 3D. Hardscape is built
+// procedurally in Yard3D, so it is never incomplete.
+{
+  const hardscape = new Set(
+    CATEGORY_TYPES.find((c) => c.name === "Hardscape")?.types ?? [],
+  );
+  for (const def of PLANTS) {
+    def.incomplete = !def.model && !hardscape.has(def.type);
+  }
+}
+
 // Roses sub-grouping for the drawer (Jonathan, 2026-11-28): inside the
 // Roses category the 43 roses are nested Roses > type > color, types
 // alphabetical, colors in the plan cards' family order below, and the
@@ -1054,9 +1106,8 @@ export type RoseIconName =
 // a few dots use a filled currentColor circle for fruit/berries. The rose
 // icons are NOT here — they are drawn by ROSE_GLYPHS below, parameterized
 // by each rose's own bloom colors.
-const GLYPHS: Record<
-  Exclude<PlantIconName, RoseIconName | FruitIconName>,
-  ReactNode
+const GLYPHS: Partial<
+  Record<Exclude<PlantIconName, RoseIconName | FruitIconName>, ReactNode>
 > = {
   shadeTree: (
     <>
@@ -1094,138 +1145,6 @@ const GLYPHS: Record<
       <path d="M5 20 C4 13 7 9.5 12 9.5 C17 9.5 20 13 19 20 Z" />
       <path d="M9 16 C9.5 13.5 11 12.5 12.5 12.5" />
       <path d="M3 21 H21" />
-    </>
-  ),
-  squash: (
-    <>
-      <path d="M3 19 C6 15 9 20 12 16.5 C15 13.5 18 18 21 15.5" />
-      <path d="M7 15.5 C6 13 7.5 11.5 9.5 12 C10 14 8.8 15.5 7 15.5 Z" />
-      <path d="M16 13 C15.4 10.8 16.8 9.4 18.6 9.8 C19 12 17.7 13.2 16 13 Z" />
-      <circle cx="11" cy="18" r="2.1" />
-    </>
-  ),
-  tomato: (
-    <>
-      <path d="M12 21 V10" />
-      <path d="M12 15 C9.5 15 8 13.8 7.6 12.4 C9.4 12.3 11.3 13.2 12 15 Z" />
-      <path d="M12 13 C14 13 15.2 11.9 15.5 10.6 C13.9 10.5 12.4 11.4 12 13 Z" />
-      <circle cx="12" cy="17.5" r="0.1" fill="currentColor" />
-      <circle cx="15.8" cy="16" r="2.6" />
-      <path d="M14 13.8 L17.6 13.8" />
-    </>
-  ),
-  cucumber: (
-    <>
-      <path d="M9 21 C7.5 16.5 10.5 13.5 8.8 8.5 C8 6 9 4 10.5 3" />
-      <path d="M9.2 14 C6.8 14 5.4 12.8 5 11.2 C6.9 11.2 8.7 12.2 9.2 14 Z" />
-      <ellipse cx="15.5" cy="14.5" rx="2" ry="4.2" transform="rotate(18 15.5 14.5)" />
-    </>
-  ),
-  pepper: (
-    <>
-      <path d="M12 8.5 C11 6.5 11.5 4.5 13 3.5" />
-      <path d="M8.8 9.5 H15.2" />
-      <path d="M9.2 9.5 C8.2 13 8.8 17.5 12 20 C15.2 17.5 15.8 13 14.8 9.5 Z" />
-      <path d="M12 11 V17.5" />
-    </>
-  ),
-  melon: (
-    <>
-      <circle cx="12" cy="13" r="7.5" />
-      <path d="M12 5.5 C9.5 9 9.5 17 12 20.5" />
-      <path d="M12 5.5 C14.5 9 14.5 17 12 20.5" />
-      <path d="M12 5.5 C12.2 4 13 3.2 14.2 2.8" />
-    </>
-  ),
-  carrot: (
-    <>
-      <path d="M10 8.5 H14 L12.6 20.3 C12.4 21.2 11.6 21.2 11.4 20.3 Z" />
-      <path d="M12 8.5 C11.8 6 10.6 4.2 8.6 3.6" />
-      <path d="M12 8.5 C12.2 5.8 13.4 4 15.4 3.2" />
-      <path d="M12 8.5 V3.4" />
-      <path d="M10.8 13 H13.4" />
-      <path d="M11.2 16.5 H13" />
-    </>
-  ),
-  onion: (
-    <>
-      <path d="M12 8.5 C15.3 10.3 16.8 12.7 16.8 15.4 C16.8 18.7 14.7 20.8 12 20.8 C9.3 20.8 7.2 18.7 7.2 15.4 C7.2 12.7 8.7 10.3 12 8.5 Z" />
-      <path d="M12 8.5 C11.2 6.2 11.4 4.2 12.6 3" />
-      <path d="M12 11.5 C10.9 13.4 10.4 15.2 10.4 17.6" />
-      <path d="M12 11.5 C13.1 13.4 13.6 15.2 13.6 17.6" />
-    </>
-  ),
-  cabbage: (
-    <>
-      <circle cx="12" cy="13" r="8" />
-      <path d="M12 6.4 C10.4 8.6 10.4 11.2 12 13.4 C13.6 11.2 13.6 8.6 12 6.4 Z" />
-      <path d="M5.6 11.2 C8.2 9.8 10.2 10.6 12 12.4 C13.8 10.6 15.8 9.8 18.4 11.2" />
-      <path d="M6.6 16 C9.2 14.8 11 15.4 12 17 C13 15.4 14.8 14.8 17.4 16" />
-    </>
-  ),
-  broccoli: (
-    <>
-      <path d="M10.8 21 L11.5 13.8 H12.5 L13.2 21" />
-      <circle cx="8.6" cy="10.6" r="2.6" />
-      <circle cx="12" cy="8.6" r="2.9" />
-      <circle cx="15.4" cy="10.6" r="2.6" />
-      <circle cx="10.3" cy="11.9" r="2.3" />
-      <circle cx="13.7" cy="11.9" r="2.3" />
-    </>
-  ),
-  pod: (
-    <>
-      <path d="M7.2 3.6 C6.2 9.2 8.7 16.6 16.1 20.1 C17.1 20.6 18.1 19.7 17.6 18.7 C14.6 12.1 11.1 6.6 8.7 3.3 C8.2 2.7 7.4 2.9 7.2 3.6 Z" />
-      <circle cx="10.4" cy="9.6" r="0.9" fill="currentColor" stroke="none" />
-      <circle cx="12.7" cy="13.1" r="0.9" fill="currentColor" stroke="none" />
-      <circle cx="14.7" cy="16.3" r="0.9" fill="currentColor" stroke="none" />
-    </>
-  ),
-  sunflower: (
-    <>
-      <path d="M12 21 V13" />
-      <path d="M12 17 C9.6 17 8.2 15.8 7.8 14.2 C9.7 14.2 11.5 15.2 12 17 Z" />
-      <circle cx="12" cy="8.5" r="2.1" />
-      <path d="M12 3.4 V5" />
-      <path d="M12 12 V13.6" />
-      <path d="M6.9 8.5 H8.4" />
-      <path d="M15.6 8.5 H17.1" />
-      <path d="M8.4 4.9 L9.5 6" />
-      <path d="M14.5 11 L15.6 12.1" />
-      <path d="M15.6 4.9 L14.5 6" />
-      <path d="M9.5 11 L8.4 12.1" />
-    </>
-  ),
-  corn: (
-    <>
-      <path d="M12 21 V3.5" />
-      <path d="M12 6 C10 5 8.8 3.8 8.4 2.4 C10.2 2.6 11.6 3.8 12 6 Z" />
-      <path d="M12 6 C14 5 15.2 3.8 15.6 2.4 C13.8 2.6 12.4 3.8 12 6 Z" />
-      <ellipse cx="8.6" cy="13" rx="1.7" ry="3.2" transform="rotate(-22 8.6 13)" />
-      <ellipse cx="15.4" cy="11" rx="1.7" ry="3.2" transform="rotate(22 15.4 11)" />
-    </>
-  ),
-  flower: (
-    <>
-      <path d="M12 21 V13" />
-      <path d="M12 17 C9.8 17 8.5 15.9 8.1 14.4 C9.8 14.4 11.5 15.3 12 17 Z" />
-      <circle cx="12" cy="5.9" r="1.9" />
-      <circle cx="15" cy="8.3" r="1.9" />
-      <circle cx="13.9" cy="11.6" r="1.9" />
-      <circle cx="10.1" cy="11.6" r="1.9" />
-      <circle cx="9" cy="8.3" r="1.9" />
-      <circle cx="12" cy="8.8" r="1" fill="currentColor" stroke="none" />
-    </>
-  ),
-  herb: (
-    <>
-      <path d="M12 21 V5.5" />
-      <path d="M12 9 C9.8 9 8.4 7.9 8 6.2 C9.8 6.2 11.5 7.2 12 9 Z" />
-      <path d="M12 9 C14.2 9 15.6 7.9 16 6.2 C14.2 6.2 12.5 7.2 12 9 Z" />
-      <path d="M12 13.5 C9.8 13.5 8.4 12.4 8 10.7 C9.8 10.7 11.5 11.7 12 13.5 Z" />
-      <path d="M12 13.5 C14.2 13.5 15.6 12.4 16 10.7 C14.2 10.7 12.5 11.7 12 13.5 Z" />
-      <path d="M12 18 C10 18 8.8 17 8.4 15.6 C10 15.6 11.6 16.4 12 18 Z" />
-      <path d="M12 18 C14 18 15.2 17 15.6 15.6 C14 15.6 12.4 16.4 12 18 Z" />
     </>
   ),
   grapeVine: (
@@ -1293,14 +1212,6 @@ const GLYPHS: Record<
     </>
   ),
   // Aloe: a rosette of pointed leaves rising from a pot.
-  aloe: (
-    <>
-      <path d="M12 17 C11.2 13.5 11.2 9.5 12 5.8 C12.8 9.5 12.8 13.5 12 17 Z" />
-      <path d="M10.8 17 C9 13.8 7 11.6 4.6 10.2 C7.8 10.4 9.9 12.8 10.8 17 Z" />
-      <path d="M13.2 17 C15 13.8 17 11.6 19.4 10.2 C16.2 10.4 14.1 12.8 13.2 17 Z" />
-      <path d="M8.4 17 H15.6 L14.8 21 H9.2 Z" />
-    </>
-  ),
   // Fern: arching fronds over a low crown.
   fern: (
     <>
@@ -1916,6 +1827,414 @@ const FRUIT_GLYPHS: Record<FruitIconName, FruitGlyphFn> = {
   ),
 };
 
+const LEAF_GREEN = "#4E7A3A";
+const LEAF_DARK = "#38602C";
+
+/** Produce & plant pictograms (Jonathan, 2026-12-03): the Top
+    view marker for every plant is a small picture of the plant
+    itself — the fruit or produce for anything edible, the
+    flower / leaf / plant for the rest (a leaf for big trees).
+    Same bold filled style as FRUIT_GLYPHS so they read at
+    marker size. The color argument is the def's bloom/fruit
+    color where that carries meaning (grapes, berries, peppers,
+    red cabbage); most drawings carry their own palette. */
+const PRODUCE_GLYPHS: Record<string, (color: string) => ReactNode> = {
+  grapes: (color) => (
+    <>
+      <path d="M12 6.5 C12 4.8 12.7 3.4 14 2.6" stroke="#7a5a38" strokeWidth={1.4} fill="none" />
+      <path d="M13.4 3.4 C15.8 2.2 18.6 2.8 19.8 4.8 C18 6.6 15 6.2 13.4 3.4 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      {[[12, 8.6], [9.3, 10.6], [14.7, 10.6], [10.6, 13.4], [13.4, 13.4], [12, 16.4], [10.9, 19.2], [13.1, 19.2], [12, 21]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={2.5} fill={color} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      ))}
+    </>
+  ),
+  kiwi: () => (
+    <>
+      <ellipse cx="12" cy="12.5" rx="7.6" ry="8.6" fill="#7A5A34" stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <ellipse cx="12" cy="12.5" rx="5.6" ry="6.6" fill="#A8C256" stroke="none" />
+      <ellipse cx="12" cy="12.5" rx="2.1" ry="2.7" fill="#EDEFD8" stroke="none" />
+      {[[12, 7.6], [15.2, 9.4], [15.6, 13], [13.8, 16.4], [10.2, 16.4], [8.4, 13], [8.8, 9.4]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={0.65} fill="#3A3A2A" stroke="none" />
+      ))}
+    </>
+  ),
+  berryCluster: () => (
+    <>
+      <path d="M4.5 14.5 C7.5 18.8 16.5 18.8 19.5 14.5 L18.6 19.8 C15.8 21.8 8.2 21.8 5.4 19.8 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="8.2" cy="9.2" r="3.9" fill="#241426" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="15.8" cy="9.2" r="3.9" fill="#C2264B" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="12" cy="13.8" r="4.1" fill="#46689C" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="12" cy="12.2" r="1" fill="#2E4460" stroke="none" />
+    </>
+  ),
+  blackberry: (color) => (
+    <>
+      <path d="M12 3.4 L13.2 5.8 L15.8 5.4 L14 7.2 L14.8 9.6 L12 8.4 L9.2 9.6 L10 7.2 L8.2 5.4 L10.8 5.8 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      {[[9.6, 10.6], [14.4, 10.6], [12, 12.6], [9.2, 14.6], [14.8, 14.6], [11, 16.8], [13.4, 16.8], [12, 19.8]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={2.55} fill={color} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      ))}
+    </>
+  ),
+  blueberry: (color) => (
+    <>
+      <path d="M4.5 17 C7 13.5 17 13.5 19.5 17 C18 20 15 21.6 12 21.6 C9 21.6 6 20 4.5 17 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      {[[8.6, 9.6], [15.4, 9.6], [12, 13.2], [7.4, 14.6], [16.6, 14.6]].map(([cx, cy], i) => (
+        <g key={i}>
+          <circle cx={cx} cy={cy} r={3.2} fill={color} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+          <path d={`M${cx} ${cy - 1.6} l0.8 1.1 l1.3 -0.3 l-0.7 1.1 l0.7 1.1 l-1.3 -0.3 l-0.8 1.1 l-0.8 -1.1 l-1.3 0.3 l0.7 -1.1 l-0.7 -1.1 l1.3 0.3 Z`} fill="#2E4460" stroke="none" />
+        </g>
+      ))}
+    </>
+  ),
+  raspberry: (color) => (
+    <>
+      <path d="M12 3.4 L13.2 5.8 L15.8 5.4 L14 7.2 L14.8 9.6 L12 8.4 L9.2 9.6 L10 7.2 L8.2 5.4 L10.8 5.8 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      {[[9.6, 10.6], [14.4, 10.6], [12, 12.8], [9.4, 14.8], [14.6, 14.8], [11, 17], [13.4, 17], [12, 19.6]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={2.5} fill={color} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      ))}
+      <ellipse cx="12" cy="13.4" rx="1.6" ry="2.6" fill="#E8D8B0" stroke="none" opacity={0.55} />
+    </>
+  ),
+  leafyBush: () => (
+    <>
+      <path d="M3.8 20.5 H20.2" stroke="#5A4632" strokeWidth={1.3} strokeLinecap="round" />
+      <circle cx="7.4" cy="15.8" r="4.6" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="16.6" cy="15.8" r="4.6" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="12" cy="13.4" r="5.6" fill="#5C8A46" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="7.2" cy="16.8" r="4.2" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="16.8" cy="16.8" r="4.2" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="9.8" cy="11.2" r="1.1" fill="#7FAE62" stroke="none" />
+      <circle cx="14.6" cy="13.8" r="1.1" fill="#7FAE62" stroke="none" />
+      <circle cx="11.6" cy="17" r="1.1" fill="#7FAE62" stroke="none" />
+    </>
+  ),
+  croton: () => (
+    <>
+      <path d="M12 21 C11 16 10.5 10 11.5 4.5 C14 6 15 9.5 14.6 13 C14.3 17 13.4 19.5 12 21 Z" fill="#C2452D" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <path d="M11.6 20.6 C8.8 17.4 6.4 13.4 5.8 8.6 C8.8 9 11 11.4 11.8 14.8 C12.3 17 12.2 19 11.6 20.6 Z" fill="#D9A62E" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <path d="M12.4 20.6 C15.2 17.4 17.6 13.4 18.2 8.6 C15.2 9 13 11.4 12.2 14.8 C11.7 17 11.8 19 12.4 20.6 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+    </>
+  ),
+  camellia: () => (
+    <>
+      <ellipse cx="6.8" cy="17.8" rx="3.4" ry="2.1" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.6} transform="rotate(-24 6.8 17.8)" />
+      <ellipse cx="17.4" cy="17.8" rx="3.4" ry="2.1" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.6} transform="rotate(24 17.4 17.8)" />
+      {[0, 60, 120, 180, 240, 300].map((a) => (
+        <ellipse key={a} cx="12" cy="8.2" rx="3.1" ry="4.6" fill="#C22A4A" stroke={FRUIT_EDGE} strokeWidth={0.6} transform={`rotate(${a} 12 12.4) translate(0 0)`} />
+      ))}
+      <circle cx="12" cy="12.4" r="2.6" fill="#D84A68" stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      <circle cx="12" cy="12.4" r="1.1" fill="#E8B93E" stroke="none" />
+    </>
+  ),
+  hydrangea: () => (
+    <>
+      <path d="M5.5 16.5 C8.5 14 15.5 14 18.5 16.5 C17 20 14.5 21.4 12 21.4 C9.5 21.4 7 20 5.5 16.5 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      {[[8.2, 8.6], [12, 7.2], [15.8, 8.6], [6.9, 12.2], [10.4, 11.4], [13.8, 11.4], [17.1, 12.2], [12, 14.8]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={2.9} fill="#F2EFE6" stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      ))}
+      {[[8.2, 8.6], [12, 7.2], [15.8, 8.6], [10.4, 11.4], [13.8, 11.4]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={0.8} fill="#CFC9A8" stroke="none" />
+      ))}
+    </>
+  ),
+  azaleaPink: () => azaleaGlyph("#E86A9C"),
+  azaleaWhite: () => azaleaGlyph("#F5F2EA"),
+  gardenia: () => (
+    <>
+      <ellipse cx="6.4" cy="18.2" rx="3.6" ry="2" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.6} transform="rotate(-22 6.4 18.2)" />
+      <ellipse cx="17.6" cy="18.2" rx="3.6" ry="2" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.6} transform="rotate(22 17.6 18.2)" />
+      {[0, 72, 144, 216, 288].map((a) => (
+        <ellipse key={a} cx="12" cy="8" rx="3" ry="4.8" fill="#FAF7EF" stroke={FRUIT_EDGE} strokeWidth={0.6} transform={`rotate(${a} 12 12.2)`} />
+      ))}
+      <circle cx="12" cy="12.2" r="2.2" fill="#F1EAD8" stroke={FRUIT_EDGE} strokeWidth={0.5} />
+      <circle cx="12" cy="12.2" r="0.9" fill="#E8D44E" stroke="none" />
+    </>
+  ),
+  gardeniaTree: () => (
+    <>
+      <path d="M12 21.5 V14" stroke="#7a5a38" strokeWidth={1.8} fill="none" />
+      <circle cx="8.4" cy="10.6" r="4" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="15.6" cy="10.6" r="4" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="12" cy="7.6" r="4.4" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      {[[9.4, 8], [14.6, 7.2], [12, 11], [8.2, 12], [15.8, 12.2]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={1.5} fill="#FAF7EF" stroke={FRUIT_EDGE} strokeWidth={0.5} />
+      ))}
+    </>
+  ),
+  distylium: () => (
+    <>
+      <path d="M12 21 C11.6 15 11.8 9 12.6 3.5" stroke="#7a5a38" strokeWidth={1.3} fill="none" />
+      {[[9.2, 6.4, -30], [14.6, 5.6, 28], [8.8, 10.4, -34], [15, 10, 32], [9.4, 14.4, -28], [14.8, 14.6, 30], [10.4, 18, -20], [14.2, 18.2, 22]].map(([cx, cy, r], i) => (
+        <ellipse key={i} cx={cx} cy={cy} rx="1.7" ry="2.9" fill={i % 3 === 0 ? "#8A5A3A" : LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.55} transform={`rotate(${r} ${cx} ${cy})`} />
+      ))}
+    </>
+  ),
+  yew: () => (
+    <>
+      <path d="M12 21.5 C11.8 15 11.9 8.5 12.4 3" stroke="#5A4632" strokeWidth={1.4} fill="none" />
+      {[5.5, 9, 12.5, 16].map((y, i) => (
+        <g key={i} stroke={LEAF_DARK} strokeWidth={1.5} strokeLinecap="round">
+          <path d={`M12.2 ${y + 2.5} L6.4 ${y}`} fill="none" />
+          <path d={`M12.2 ${y + 2.5} L18 ${y}`} fill="none" />
+        </g>
+      ))}
+      <circle cx="8.6" cy="15.8" r="1.5" fill="#C22A2A" stroke={FRUIT_EDGE} strokeWidth={0.5} />
+      <circle cx="15.6" cy="12.6" r="1.5" fill="#C22A2A" stroke={FRUIT_EDGE} strokeWidth={0.5} />
+    </>
+  ),
+  podocarpus: () => (
+    <>
+      <path d="M12 21.5 V15" stroke="#5A4632" strokeWidth={1.6} fill="none" />
+      {[-38, -19, 0, 19, 38].map((a, i) => (
+        <path key={i} d="M12 15.5 C11.4 11 11.6 6.5 12.6 2.8 C14.4 6.2 14.4 11.4 12 15.5 Z" fill={i % 2 ? LEAF_GREEN : LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.55} transform={`rotate(${a} 12 15.5)`} />
+      ))}
+    </>
+  ),
+  dwarfYew: () => (
+    <>
+      {[4.5, 8, 12, 16, 19.5].map((x, i) => (
+        <path key={i} d={`M${x} 20 C${x - 0.8} 15  ${x - 0.4} 10.5 ${x + 0.6} 6.5 C${x + 1.8} 10.5 ${x + 1.6} 15.5 ${x + 0.8} 20 Z`} fill={i % 2 ? LEAF_DARK : LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.5} />
+      ))}
+      <path d="M3.5 20.5 H20.5" stroke="#5A4632" strokeWidth={1.4} strokeLinecap="round" />
+    </>
+  ),
+  pampas: () => (
+    <>
+      {[7, 12, 17].map((x, i) => (
+        <path key={i} d={`M${x} 15 C${x - 1.8} 10 ${x - 1.2} 5.5 ${x + 0.4} 2.6 C${x + 1.9} 5.6 ${x + 1.7} 10.5 ${x + 0.7} 15 Z`} fill="#E3D3AC" stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      ))}
+      <path d="M5 21 C6.5 17.5 9 15.8 12 15.6 C15 15.8 17.5 17.5 19 21" stroke={LEAF_GREEN} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+    </>
+  ),
+  muhly: () => (
+    <>
+      {[[8, 9], [12, 7], [16, 9], [9.5, 12.5], [14.5, 12.5], [12, 11]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={3.4} fill="#E58AB0" stroke="none" opacity={0.85} />
+      ))}
+      <path d="M6 21 C7.5 17.8 9.5 16 12 15.8 C14.5 16 16.5 17.8 18 21" stroke={LEAF_GREEN} strokeWidth={1.7} fill="none" strokeLinecap="round" />
+    </>
+  ),
+  poinsettia: () => (
+    <>
+      <ellipse cx="8" cy="18.6" rx="3.2" ry="1.9" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.6} transform="rotate(-20 8 18.6)" />
+      <ellipse cx="16" cy="18.6" rx="3.2" ry="1.9" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.6} transform="rotate(20 16 18.6)" />
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+        <path key={a} d="M12 11.8 C10.8 8.8 10.9 5.6 12 2.8 C13.1 5.6 13.2 8.8 12 11.8 Z" fill="#C22A2A" stroke={FRUIT_EDGE} strokeWidth={0.55} transform={`rotate(${a} 12 11.8)`} />
+      ))}
+      <circle cx="12" cy="11.8" r="1.3" fill="#E8B93E" stroke={FRUIT_EDGE} strokeWidth={0.5} />
+    </>
+  ),
+  parsley: () => (
+    <>
+      <path d="M12 21 V15" stroke={LEAF_DARK} strokeWidth={1.5} fill="none" />
+      {[[8.4, 9.6], [15.6, 9.6], [12, 6.8], [7.2, 13.6], [16.8, 13.6], [12, 12.4]].map(([cx, cy], i) => (
+        <g key={i}>
+          <circle cx={cx} cy={cy} r={2.9} fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.6} />
+          <circle cx={cx - 1.2} cy={cy - 1.1} r={1.15} fill="#5C8A46" stroke="none" />
+          <circle cx={cx + 1.2} cy={cy - 1} r={1.15} fill="#5C8A46" stroke="none" />
+          <circle cx={cx} cy={cy + 1.3} r={1.15} fill="#5C8A46" stroke="none" />
+        </g>
+      ))}
+    </>
+  ),
+  fennel: () => (
+    <>
+      <path d="M9.4 21.4 C8.6 18.4 9.4 15.8 12 15.4 C14.6 15.8 15.4 18.4 14.6 21.4 C13.2 22 10.8 22 9.4 21.4 Z" fill="#DCE8C8" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      {[6.5, 9.5, 12, 14.5, 17.5].map((x, i) => (
+        <path key={i} d={`M12 15.6 C${x - 1} 11.5 ${x - 0.6} 7 ${x} 3.4`} stroke="#7FAE62" strokeWidth={1.25} fill="none" strokeLinecap="round" />
+      ))}
+    </>
+  ),
+  leaf: () => (
+    <>
+      <path d="M12 21.6 C12 15 12.2 9 13 3.4" stroke="#5A4632" strokeWidth={1.3} fill="none" />
+      <path d="M12.8 3.2 C17.5 5 20 9.4 19.4 14.2 C14.8 15.4 9.9 12.4 8.2 7.6 C9.9 4.7 11.2 3.7 12.8 3.2 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <path d="M9.4 8.2 C12 10.6 14.8 12.4 18 13.4" stroke={LEAF_DARK} strokeWidth={0.9} fill="none" />
+    </>
+  ),
+  cantaloupe: () => (
+    <>
+      <ellipse cx="12" cy="12.6" rx="7.8" ry="8.2" fill="#D9B878" stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <path d="M6 6.4 C9 10 9 15.5 6.2 19.4 M12 4.6 C13.4 9.5 13.4 15.7 12 20.6 M18 6.4 C15 10 15 15.5 17.8 19.4 M8.6 5.2 C7 9 7 16 8.8 19.8 M15.4 5.2 C17 9 17 16 15.2 19.8" stroke="#B89A58" strokeWidth={0.8} fill="none" />
+      <circle cx="12" cy="4.9" r="1" fill="#7a5a38" stroke="none" />
+    </>
+  ),
+  greenOnion: () => (
+    <>
+      {[7.5, 10.2, 12.9, 15.6].map((x, i) => (
+        <path key={i} d={`M${x} 16.5 C${x - 0.7} 11.5 ${x - 0.4} 6.5 ${x + 0.8} 2.8 C${x + 1.7} 6.6 ${x + 1.5} 12 ${x + 0.7} 16.5 Z`} fill={i % 2 ? LEAF_GREEN : "#5C8A46"} stroke={FRUIT_EDGE} strokeWidth={0.55} />
+      ))}
+      <path d="M6.4 16.5 H17.6 C17.9 19.4 15.4 21.6 12 21.6 C8.6 21.6 6.1 19.4 6.4 16.5 Z" fill="#F2EFE6" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+    </>
+  ),
+  cauliflower: () => (
+    <>
+      <path d="M4.6 13.5 C7.5 18.5 16.5 18.5 19.4 13.5 C18.8 18.8 15.6 21.2 12 21.2 C8.4 21.2 5.2 18.8 4.6 13.5 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      {[[8.4, 9.8], [12, 8.2], [15.6, 9.8], [10.2, 12.6], [13.9, 12.6], [12, 15.2]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={3.1} fill="#F5F1E6" stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      ))}
+    </>
+  ),
+  zucchini: () => (
+    <>
+      <path d="M8.2 3.9 C11.4 3.1 15.4 4.9 17.3 8.1 C19.1 11.2 18.3 15.6 15.5 18.2 C12.6 20.9 8.2 20.7 5.6 17.9 C3.1 15.2 3.2 10.4 5.4 7.2 C6.2 6 7.1 4.7 8.2 3.9 Z" fill="#2E5A2E" stroke={FRUIT_EDGE} strokeWidth={0.8} transform="rotate(18 12 12)" />
+      <path d="M6.8 8.2 C9.8 6.2 14.4 6.3 17.2 8.8 M6 12.2 C9.2 10 14.2 10.1 17.2 12.8 M6.8 16 C9.6 14.2 13.6 14.2 16.2 16.4" stroke="#7FAE62" strokeWidth={1.05} fill="none" transform="rotate(18 12 12)" />
+      <path d="M17.6 3.8 C18.7 2.9 20.1 2.6 21.2 3.1 C20.7 4.4 19.5 5.2 18.2 5.2 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      <circle cx="6.2" cy="18.6" r="1.15" fill="#D9A62E" stroke={FRUIT_EDGE} strokeWidth={0.5} />
+    </>
+  ),
+  beans: () => (
+    <>
+      <path d="M8.6 3.6 C7.6 8.8 7.8 15.4 9.4 20.6 C10.8 21.2 12.2 20.6 12.3 19.2 C11.4 14 11.2 8.6 11.8 3.9 C10.8 3 9.4 2.9 8.6 3.6 Z" fill="#3E7A34" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <path d="M14.2 3.4 C13.6 8 13.8 13.8 15 18.8 C16.2 19.5 17.7 19 17.9 17.7 C17.2 12.9 17.1 8 17.5 3.9 C16.6 2.9 15 2.7 14.2 3.4 Z" fill="#4E8A3E" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <path d="M10.2 7.5 C10.1 10 10.3 12.8 10.8 15.4 M15.9 7.2 C15.9 9.6 16.1 12.2 16.5 14.6" stroke="#2E5A26" strokeWidth={0.8} fill="none" />
+    </>
+  ),
+  okra: () => (
+    <>
+      <path d="M12 21.4 C9.7 16.8 9.1 10.6 10.3 5.4 L13.7 5.4 C14.9 10.6 14.3 16.8 12 21.4 Z" fill="#4E8A3E" stroke={FRUIT_EDGE} strokeWidth={0.75} />
+      <path d="M10.3 5.4 C10.2 10.6 10.8 16.6 12 21.4 M13.7 5.4 C13.8 10.6 13.2 16.6 12 21.4" stroke="#38602C" strokeWidth={0.8} fill="none" />
+      <path d="M9.2 5.6 C9 3.6 10.2 2.4 12 2.4 C13.8 2.4 15 3.6 14.8 5.6 C13.2 6.5 10.8 6.5 9.2 5.6 Z" fill="#7A5A34" stroke={FRUIT_EDGE} strokeWidth={0.65} />
+    </>
+  ),
+  tomato: (color) => (
+    <>
+      <circle cx="12" cy="13.6" r="7.6" fill={color} stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <path d="M12 6.4 L13.4 4 L14.6 6.2 L17.2 5.4 L16.4 8 L19 8.6 L16.8 10.2 L18.2 12.4 L15.4 12 L14.8 14.8 L12.9 12.6 L11.1 12.6 L9.2 14.8 L8.6 12 L5.8 12.4 L7.2 10.2 L5 8.6 L7.6 8 L6.8 5.4 L9.4 6.2 L10.6 4 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.55} transform="translate(0 -1.5) scale(0.92) translate(1 1)" />
+      <path d="M12 5.4 C12.1 4 12.7 3 13.7 2.4" stroke="#38602C" strokeWidth={1.2} fill="none" />
+    </>
+  ),
+  corn: () => (
+    <>
+      <path d="M12 3.2 C15.5 3.2 17.6 6.2 17.6 10.4 C17.6 14.8 15.4 17.6 12 17.6 C8.6 17.6 6.4 14.8 6.4 10.4 C6.4 6.2 8.5 3.2 12 3.2 Z" fill="#E8B93E" stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <path d="M9.2 4.6 V16.4 M12 3.4 V17.4 M14.8 4.6 V16.4 M7 8 H17 M7 11.4 H17 M7.4 14.6 H16.6" stroke="#C79424" strokeWidth={0.65} fill="none" />
+      <path d="M6.6 10.5 C4.8 13.5 4.6 17.4 6 20.8 C7.8 19.4 8.7 16.4 8.6 12.8 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      <path d="M17.4 10.5 C19.2 13.5 19.4 17.4 18 20.8 C16.2 19.4 15.3 16.4 15.4 12.8 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.6} />
+    </>
+  ),
+  pepper: (color) => (
+    <>
+      <path d="M10.2 6.2 C7 8.2 5.6 12 6.6 15.8 C7.4 19 9.6 21.2 12.2 21.2 C15.4 21.2 17.6 18.2 17.4 13.8 C17.2 9.8 15.4 6.8 13 5.8 C12 6.4 11 6.5 10.2 6.2 Z" fill={color} stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <path d="M8.8 5.6 C9.6 3.8 11.4 2.8 13.2 3.2 C14.4 3.5 15 4.4 14.8 5.6 C13 6.8 10.4 6.8 8.8 5.6 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      <path d="M12 3.4 C12.2 2.6 12.7 2 13.5 1.7" stroke="#38602C" strokeWidth={1.1} fill="none" />
+      <path d="M9.2 9 C8.2 11.8 8.3 15.2 9.4 18" stroke="rgba(255,255,255,0.30)" strokeWidth={1.1} fill="none" />
+    </>
+  ),
+  melon: () => (
+    <>
+      <ellipse cx="12" cy="12.8" rx="8" ry="7.4" fill="#5C8A46" stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <path d="M7.5 6.6 C9.5 10.5 9.5 15.3 7.4 19 M12 5.5 C13.6 9.8 13.6 15.8 12 20.1 M16.5 6.6 C14.5 10.5 14.5 15.3 16.6 19" stroke="#2E4A24" strokeWidth={1.15} fill="none" />
+      <path d="M12 5.4 C12.2 4 12.9 3.1 14 2.6" stroke="#7a5a38" strokeWidth={1.3} fill="none" />
+    </>
+  ),
+  carrot: () => (
+    <>
+      <path d="M12 8.6 C13.6 8.6 14.7 9.6 14.5 11.2 C14.2 14.4 13.4 18.2 12.2 21.4 C11.9 22 11.2 22 10.9 21.4 C9.9 18.2 9.3 14.4 9.2 11.2 C9.1 9.6 10.4 8.6 12 8.6 Z" fill="#E07B2A" stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <path d="M10.2 13.4 H12 M11 17 H13.2" stroke="#B85E1E" strokeWidth={0.9} strokeLinecap="round" />
+      <path d="M12 8.4 C10.6 6.2 8.4 4.8 6 4.6 C6.6 7 8.6 8.4 11 8.8 M12.2 8.2 C12.4 5.6 13.6 3.4 15.6 2.2 C16.4 4.6 15.2 7 12.9 8.4 M12 8.5 C13.8 6.8 16.2 6.2 18.4 6.8 C17.4 9 15 9.6 12.6 8.9" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.6} />
+    </>
+  ),
+  onion: () => (
+    <>
+      <path d="M12 8.2 C15.8 8.2 18.6 11.4 18.6 15 C18.6 18.8 15.6 21.4 12 21.4 C8.4 21.4 5.4 18.8 5.4 15 C5.4 11.4 8.2 8.2 12 8.2 Z" fill="#D9C29A" stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <path d="M9.6 9.2 C8 12 8 17.5 9.8 20.4 M14.4 9.2 C16 12 16 17.5 14.2 20.4" stroke="#B89A68" strokeWidth={0.85} fill="none" />
+      <path d="M12 8.2 C11.8 5.8 10.8 4 9 2.8 M12.4 8 C12.8 5.6 14 3.8 15.8 2.6" stroke="#7FAE62" strokeWidth={1.25} fill="none" strokeLinecap="round" />
+    </>
+  ),
+  cabbage: (color) => (
+    <>
+      <circle cx="12" cy="12.8" r="8.2" fill={color === "#C93327" ? LEAF_GREEN : color} stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <path d="M6.2 9.4 C8.6 6.8 15.4 6.8 17.8 9.4 C16.2 12 13.8 12.6 12 11.4 C10.2 12.6 7.8 12 6.2 9.4 Z" fill="rgba(255,255,255,0.20)" stroke="none" />
+      <path d="M12 5 C11 8.5 11 16.5 12.4 20.4 M5.4 10.5 C8.5 12 15.5 12 18.6 10.5 M6.8 16.8 C9.5 15.2 14.5 15.2 17.2 16.8" stroke="rgba(0,0,0,0.20)" strokeWidth={0.85} fill="none" />
+    </>
+  ),
+  broccoli: () => (
+    <>
+      <path d="M10.4 13.5 L9.6 21.2 C9.5 22 10.1 22.5 12 22.5 C13.9 22.5 14.5 22 14.4 21.2 L13.6 13.5 Z" fill="#A8C256" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      {[[8.2, 9.6], [12, 7.6], [15.8, 9.6], [10.2, 11.8], [13.9, 11.8], [12, 13.6]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={3.3} fill="#38602C" stroke={FRUIT_EDGE} strokeWidth={0.6} />
+      ))}
+    </>
+  ),
+  pod: () => (
+    <>
+      <path d="M5.4 7.2 C10.5 4.8 16.8 6.4 19.8 11.2 C20.4 12.2 19.8 13.4 18.6 13.6 C13 14.6 7.6 12.4 4.8 8.6 C4.4 8 4.7 7.5 5.4 7.2 Z" fill="#7FAE62" stroke={FRUIT_EDGE} strokeWidth={0.7} transform="rotate(16 12 12)" />
+      {[8.2, 11.4, 14.6].map((cx, i) => (
+        <circle key={i} cx={cx} cy={12.6 - i * 0.9} r={1.9} fill="#A8C256" stroke={FRUIT_EDGE} strokeWidth={0.55} transform="rotate(16 12 12)" />
+      ))}
+    </>
+  ),
+  squash: () => (
+    <>
+      <path d="M12 7.4 C15.6 7.4 18.4 10.6 18.4 14.4 C18.4 18.4 15.4 21.2 12 21.2 C8.6 21.2 5.6 18.4 5.6 14.4 C5.6 10.6 8.4 7.4 12 7.4 Z" fill="#D9822B" stroke={FRUIT_EDGE} strokeWidth={0.8} />
+      <path d="M8.6 8.2 C7.6 11.8 7.6 17 8.6 20.2 M15.4 8.2 C16.4 11.8 16.4 17 15.4 20.2" stroke="#B85E1E" strokeWidth={0.9} fill="none" />
+      <path d="M10.4 7.6 C10.2 5.4 11 3.8 12.6 3 C13.6 3.6 13.8 5 13.2 6.4 C12.4 7.4 11.2 7.8 10.4 7.6 Z" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.6} />
+    </>
+  ),
+  cucumber: () => (
+    <>
+      <path d="M6.8 4.8 C9.8 3.4 14.8 4.4 17.2 7.4 C19.4 10.2 18.8 14.8 16 17.4 C13 20.2 8.2 19.8 5.6 16.8 C3.2 14 3.8 6.8 6.8 4.8 Z" fill="#3E7A34" stroke={FRUIT_EDGE} strokeWidth={0.8} transform="rotate(18 12 12)" />
+      <path d="M6.2 8.5 C9.4 6.6 14.4 6.8 17.2 9.4 M5.6 12.6 C8.8 10.6 14 10.8 16.9 13.4" stroke="#7FAE62" strokeWidth={1} fill="none" transform="rotate(18 12 12)" />
+      {[[9, 9.6], [13.5, 11], [10.5, 14.6], [14.8, 15.6]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={0.6} fill="#C8DCA8" stroke="none" />
+      ))}
+    </>
+  ),
+  sunflower: () => (
+    <>
+      {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((a) => (
+        <ellipse key={a} cx="12" cy="6.4" rx="2" ry="3.8" fill="#E8B93E" stroke={FRUIT_EDGE} strokeWidth={0.55} transform={`rotate(${a} 12 12)`} />
+      ))}
+      <circle cx="12" cy="12" r="4.6" fill="#6E4A26" stroke={FRUIT_EDGE} strokeWidth={0.7} />
+      <circle cx="10.4" cy="10.6" r="0.7" fill="#4A3016" stroke="none" />
+      <circle cx="13.6" cy="13.2" r="0.7" fill="#4A3016" stroke="none" />
+      <circle cx="13.8" cy="10.2" r="0.7" fill="#4A3016" stroke="none" />
+      <circle cx="10.2" cy="13.8" r="0.7" fill="#4A3016" stroke="none" />
+    </>
+  ),
+  flower: () => (
+    <>
+      {[0, 72, 144, 216, 288].map((a) => (
+        <ellipse key={a} cx="12" cy="7.6" rx="2.9" ry="4.4" fill="#F2D8E4" stroke={FRUIT_EDGE} strokeWidth={0.6} transform={`rotate(${a} 12 12)`} />
+      ))}
+      <circle cx="12" cy="12" r="2.3" fill="#E8B93E" stroke={FRUIT_EDGE} strokeWidth={0.6} />
+    </>
+  ),
+  herb: () => (
+    <>
+      <path d="M12 21.5 C11.8 16 11.9 10 12.5 4.5" stroke="#38602C" strokeWidth={1.4} fill="none" />
+      {[[9, 7.5, -32], [14.8, 6.8, 30], [8.7, 11.8, -30], [15.1, 11.2, 32], [9.6, 16, -24], [14.6, 15.8, 26]].map(([cx, cy, r], i) => (
+        <ellipse key={i} cx={cx} cy={cy} rx="1.9" ry="3.1" fill={LEAF_GREEN} stroke={FRUIT_EDGE} strokeWidth={0.55} transform={`rotate(${r} ${cx} ${cy})`} />
+      ))}
+    </>
+  ),
+  aloe: () => (
+    <>
+      {[-42, -21, 0, 21, 42].map((a, i) => (
+        <path key={i} d="M12 20.5 C10.8 15.5 10.9 9.5 12.2 4 C14 9.3 13.9 15.8 12 20.5 Z" fill={i % 2 ? "#6E9E8A" : "#598A74"} stroke={FRUIT_EDGE} strokeWidth={0.6} transform={`rotate(${a} 12 20.5)`} />
+      ))}
+      <path d="M12 20.8 C11.4 17 11.5 12.8 12.3 8.6 C13.7 12.6 13.5 17.2 12 20.8 Z" fill="#7FAE97" stroke={FRUIT_EDGE} strokeWidth={0.6} />
+    </>
+  ),
+};
+
+function azaleaGlyph(color: string): ReactNode {
+  return (
+    <>
+      <ellipse cx="6.6" cy="18" rx="3.4" ry="2" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.6} transform="rotate(-24 6.6 18)" />
+      <ellipse cx="17.4" cy="18" rx="3.4" ry="2" fill={LEAF_DARK} stroke={FRUIT_EDGE} strokeWidth={0.6} transform="rotate(24 17.4 18)" />
+      {[[8.6, 9.8], [15.4, 9.8], [12, 14.6]].map(([cx, cy], i) => (
+        <g key={i}>
+          {[0, 72, 144, 216, 288].map((a) => (
+            <ellipse key={a} cx={cx} cy={cy - 2.1} rx="1.55" ry="2.5" fill={color} stroke={FRUIT_EDGE} strokeWidth={0.5} transform={`rotate(${a} ${cx} ${cy})`} />
+          ))}
+          <circle cx={cx} cy={cy} r="0.95" fill="#E8B93E" stroke="none" />
+        </g>
+      ))}
+    </>
+  );
+}
+
 export function isFruitIcon(icon: PlantIconName): boolean {
   return icon in FRUIT_GLYPHS;
 }
@@ -1940,6 +2259,7 @@ export function PlantGlyph({
   const fruitFn = (FRUIT_GLYPHS as Partial<Record<string, FruitGlyphFn>>)[
     icon
   ];
+  const produceFn = PRODUCE_GLYPHS[icon];
   return (
     <g
       fill="none"
@@ -1952,9 +2272,11 @@ export function PlantGlyph({
         ? roseFn(bloom ?? "#C21847", bloom2)
         : fruitFn
           ? fruitFn(bloom ?? "#C93327")
-          : GLYPHS[
-              icon as Exclude<PlantIconName, RoseIconName | FruitIconName>
-            ]}
+          : produceFn
+            ? produceFn(bloom ?? "#C93327")
+            : GLYPHS[
+                icon as Exclude<PlantIconName, RoseIconName | FruitIconName>
+              ]}
     </g>
   );
 }
