@@ -251,6 +251,38 @@ function placeCamera(camera: THREE.PerspectiveCamera, o: OrbitState): void {
 }
 
 /**
+ * Aims the scene's directional sun at the lot from a true solar
+ * position: azimuth in degrees from north, clockwise; altitude in
+ * degrees above the horizon (see src/lib/sun.ts). World axes here
+ * are X = east, Z = −north, Y = up, so the unit vector toward the
+ * sun is (cos alt · sin az, sin alt, −cos alt · cos az). The light
+ * sits a fixed 260 ft from its target (the lot center) along that
+ * vector. Intensity is the light's full 1.7 scaled by a smoothstep
+ * of altitude over 0–20°: full at high sun, gone at and below the
+ * horizon. The position altitude is floored at 2° so the shadow
+ * camera never goes under the ground plane — with intensity at 0
+ * below the horizon, that floor is invisible.
+ */
+function applySun(
+  sun: THREE.DirectionalLight,
+  azimuthDeg: number,
+  altitudeDeg: number,
+): void {
+  const deg = Math.PI / 180;
+  const az = azimuthDeg * deg;
+  const al = Math.max(altitudeDeg, 2) * deg;
+  const ca = Math.cos(al);
+  sun.position
+    .copy(sun.target.position)
+    .addScaledVector(
+      new THREE.Vector3(ca * Math.sin(az), Math.sin(al), -ca * Math.cos(az)),
+      260,
+    );
+  const t = Math.min(1, Math.max(0, altitudeDeg / 20));
+  sun.intensity = 1.7 * (t * t * (3 - 2 * t));
+}
+
+/**
  * Unprojects a client (viewport) point onto the ground plane y = 0
  * and returns the world (x, z) there, or null when the ray cannot
  * meet the plane (camera looking level or up — impossible at the
@@ -1599,11 +1631,21 @@ export function Yard3D({
   terrain,
   wires,
   bg,
+  sunAzimuth,
+  sunAltitude,
+  onNorthScreenAngle,
 }: {
   placements: PlacementLike[];
   terrain: TerrainLike[];
   wires: WireLike[];
   bg: "dirt" | "photo";
+  /** Sun position for the selected hour (src/lib/sun.ts): azimuth in
+   *  degrees from true north, clockwise; altitude above the horizon. */
+  sunAzimuth: number;
+  sunAltitude: number;
+  /** Reports the screen direction of grid north (degrees clockwise
+   *  from screen-up) as the camera orbits, for the compass dial. */
+  onNorthScreenAngle?: (deg: number) => void;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -1643,6 +1685,26 @@ export function Yard3D({
   // The live three.js camera, published by the scene effect so the
   // gesture layer can unproject finger positions onto the ground.
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+
+  // Sun simulation plumbing. The current hour's sun position and the
+  // north-angle callback ride in refs (refreshed every render) so
+  // the scene effect — which rebuilds only when the layout changes —
+  // always sees the latest values without taking them as deps. The
+  // scene effect registers the light it builds in sunLightRef.
+  const sunPosRef = useRef({ azimuth: sunAzimuth, altitude: sunAltitude });
+  sunPosRef.current = { azimuth: sunAzimuth, altitude: sunAltitude };
+  const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const northCbRef = useRef(onNorthScreenAngle);
+  northCbRef.current = onNorthScreenAngle;
+
+  // An hour change moves the already-built sun and buys exactly one
+  // re-rendered frame; the scene itself is never rebuilt for it.
+  useEffect(() => {
+    const sun = sunLightRef.current;
+    if (!sun) return;
+    applySun(sun, sunAzimuth, sunAltitude);
+    dirtyRef.current = true;
+  }, [sunAzimuth, sunAltitude]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -1691,7 +1753,6 @@ export function Yard3D({
 
     scene.add(new THREE.HemisphereLight("#d8ecff", "#54432a", 0.85));
     const sun = new THREE.DirectionalLight("#fff2d8", 1.7);
-    sun.position.set(150, 150, -140);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.left = -170;
@@ -1701,6 +1762,11 @@ export function Yard3D({
     sun.shadow.camera.near = 10;
     sun.shadow.camera.far = 520;
     sun.target.position.set(78, 0, -67.5);
+    // The sun sits at the simulated solar position for the selected
+    // hour (the target must be set first — applySun measures from
+    // it). Registered so hour changes can move it in place.
+    applySun(sun, sunPosRef.current.azimuth, sunPosRef.current.altitude);
+    sunLightRef.current = sun;
     scene.add(sun, sun.target);
 
     // Surround: one big dark plane so no void shows at the lot's edge.
@@ -1844,12 +1910,31 @@ export function Yard3D({
     // scene was built, or the viewport resized). An idle 3D view
     // costs no GPU, so it can sit open indefinitely without heating
     // the phone or starving the UI thread.
+    let lastNorthDeg = NaN;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       if (!dirtyRef.current) return;
       dirtyRef.current = false;
       const o = orbitRef.current;
       placeCamera(camera, o);
+      // Publish the screen direction of grid north for the compass
+      // dial. Projected through the camera basis, the north ground
+      // direction is (sin az, sin el · cos az) in (right, up)
+      // screen space, so its angle clockwise from screen-up is the
+      // atan2 of those two. Reported only when it actually moves.
+      const northDeg =
+        ((Math.atan2(Math.sin(o.az), Math.sin(o.el) * Math.cos(o.az)) *
+          180) /
+          Math.PI +
+          360) %
+        360;
+      if (
+        Number.isNaN(lastNorthDeg) ||
+        Math.abs(northDeg - lastNorthDeg) >= 0.5
+      ) {
+        lastNorthDeg = northDeg;
+        northCbRef.current?.(northDeg);
+      }
       // Publish the live camera state on the mount element so the
       // gesture contract is observable: a one-finger drag must move
       // tx/tz with az/el bit-for-bit unchanged, a twist must move
@@ -1877,6 +1962,7 @@ export function Yard3D({
     return () => {
       disposed = true;
       if (cameraRef.current === camera) cameraRef.current = null;
+      if (sunLightRef.current === sun) sunLightRef.current = null;
       cancelAnimationFrame(raf);
       ro.disconnect();
       if (photoTimer != null) clearTimeout(photoTimer);

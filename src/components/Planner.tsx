@@ -29,7 +29,9 @@ import {
   type PlantDef,
 } from "./plants";
 import { Yard3D } from "./Yard3D";
+import { CompassDial } from "./CompassDial";
 import { TERRAIN_TEX } from "../lib/textures";
+import { sunPosition, YARD_LOCATION } from "../lib/sun";
 
 
 // The aerial lives in the Next app's public/ folder.
@@ -1316,6 +1318,31 @@ export default function Planner({ email }: { email: string }) {
   // own pan/zoom/rotation state (`view`) is untouched while in 3D, so
   // switching back restores it exactly.
   const [viewMode, setViewMode] = useState<"top" | "3d">("top");
+
+  // Time-of-day sun simulation: an hour of TODAY (local), driving the
+  // compass dial's sun dot in both views and the 3D scene's sun light.
+  // Defaults to the current hour. Hours only — nothing fancy.
+  const [sunHour, setSunHour] = useState<number>(() => new Date().getHours());
+  const sunPos = useMemo(() => {
+    const d = new Date();
+    d.setHours(sunHour, 0, 0, 0);
+    return sunPosition(d, YARD_LOCATION.lat, YARD_LOCATION.lng);
+  }, [sunHour]);
+  // Screen direction of grid north in the 3D view (degrees clockwise
+  // from screen-up), reported by Yard3D from its live camera. The Top
+  // view's equivalent is exactly `view.rot`, so this is 3D-only.
+  const [camNorthDeg, setCamNorthDeg] = useState(0);
+  const onNorthScreenAngle = useCallback((deg: number) => {
+    setCamNorthDeg((prev) => (Math.abs(prev - deg) > 0.01 ? deg : prev));
+  }, []);
+  const sunHourLabel =
+    sunHour === 0
+      ? "12 AM"
+      : sunHour < 12
+        ? `${sunHour} AM`
+        : sunHour === 12
+          ? "12 PM"
+          : `${sunHour - 12} PM`;
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   // Stamp mode: after an item is placed from the drawer, the app stays
@@ -3738,6 +3765,9 @@ export default function Planner({ email }: { email: string }) {
           terrain={stateQuery.data?.terrain ?? []}
           wires={wires}
           bg={effectiveBg}
+          sunAzimuth={sunPos.azimuth}
+          sunAltitude={sunPos.altitude}
+          onNorthScreenAngle={onNorthScreenAngle}
         />
       ) : (
       <div
@@ -4762,6 +4792,59 @@ export default function Planner({ email }: { email: string }) {
           </div>
         </div>
       )}
+
+      {/* Time-of-day sun bar: one slim bottom-center strip — sun
+          glyph, hour slider, hour label. It drives the compass dial
+          in both views and the sun light in 3D. Only the bar itself
+          takes pointer events; the yard around it is untouched. */}
+      <div
+        className="absolute bottom-2 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[5px] border border-[#404040] bg-[#141414] px-2.5 py-1.5"
+        role="group"
+        aria-label="Time of day for sun position"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#ffd76a"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2" />
+          <path d="M12 20v2" />
+          <path d="M4.9 4.9l1.4 1.4" />
+          <path d="M17.7 17.7l1.4 1.4" />
+          <path d="M2 12h2" />
+          <path d="M20 12h2" />
+          <path d="M4.9 19.1l1.4-1.4" />
+          <path d="M17.7 6.3l1.4-1.4" />
+        </svg>
+        <input
+          type="range"
+          min={0}
+          max={23}
+          step={1}
+          value={sunHour}
+          onChange={(ev) => setSunHour(Number(ev.target.value))}
+          className="h-1 w-32 cursor-pointer accent-[#c9a227] sm:w-44"
+          aria-label="Hour of day"
+        />
+        <span className="w-10 text-[11px] font-medium whitespace-nowrap text-[#e8dcc0]">
+          {sunHourLabel}
+        </span>
+      </div>
+
+      {/* Compass: N always points at grid north on screen — the Top
+          view's rotation in Top mode, the camera-derived angle in 3D.
+          The sun dot rides the rim at the sun's azimuth. */}
+      <CompassDial
+        rotationDeg={viewMode === "3d" ? camNorthDeg : (view?.rot ?? 0)}
+        sunAzimuth={sunPos.azimuth}
+        sunAltitude={sunPos.altitude}
+      />
 
       {/* Save error */}
       {saveError && (
