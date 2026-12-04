@@ -695,8 +695,8 @@ const MODEL_BY_TYPE: Record<string, string> = {
   // Orchard trees from SketchUp 3D Warehouse .skp files,
   // converted with OpenSKP and approved by Jonathan from my
   // renders on 2026-12-01: the Yoshi Productions apple (big red
-  // apples, open canopy) serves every apple variety and the
-  // generic Fruit Tree; Sunny's peach serves the Contender.
+  // apples, open canopy) is the base for the per-variety apple
+  // variants below; Sunny's peach serves the Contender.
   // Cherry fill-in (Jonathan, 2026-12-02): the Cults3D cherry
   // by diateh (CULTS PU — Private Use), converted from its 3MF;
   // diorama disc removed, basic green/brown coloring applied
@@ -704,10 +704,24 @@ const MODEL_BY_TYPE: Record<string, string> = {
   // a fill-in "for now" on his order despite the toy form, and
   // scaled smaller in Yard3D (0.7× spread tall).
   "Cherry, Tart — Montmorency": "cults-cherry",
-  // SKP apple (6 defs) and SKP pear (3 defs) REMOVED
-  // 2026-12-03 under the no-shared-models order above — one
-  // tree cannot be five varieties. The peach stays: it serves
-  // only the Contender, the variety it was modeled as.
+  // SKP apple and SKP pear were swept into the 2026-12-03
+  // no-shared-models purge, but they were APPROVED trees —
+  // Jonathan's correction (2026-12-04): an approved model is
+  // never deleted for sharing; it is MODIFIED into per-variety
+  // variants instead. Each apple/pear variety below has its
+  // OWN file: the approved skp-apple / skp-pear tree with only
+  // the fruit material recolored to that variety's hex
+  // (geometry, leaves, trunk untouched). The peach stays as
+  // the base file: it serves only the Contender, the variety
+  // it was modeled as.
+  "Apple — Fuji": "skp-apple-fuji",
+  "Apple — Gala": "skp-apple-gala",
+  "Apple — Liberty": "skp-apple-liberty",
+  "Apple — Pink Lady": "skp-apple-pink-lady",
+  "Apple — Wolf River": "skp-apple-wolf-river",
+  "Pear — Bartlett": "skp-pear-bartlett",
+  "Pear — Moonglow": "skp-pear-moonglow",
+  "Pear — Shinseiki": "skp-pear-shinseiki",
   "Peach — Contender": "skp-peach",
   // Sketchfab CC-BY models, downloaded with Jonathan's account
   // and approved by him from my renders on 2026-12-02: UESReseach

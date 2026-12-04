@@ -1385,14 +1385,25 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
       // 0.85× its spread (orchard proportions).
       return Math.min(byWidth, byHeight(def.diameter * 0.85));
     case "skp-apple":
+    case "skp-apple-fuji":
+    case "skp-apple-gala":
+    case "skp-apple-liberty":
+    case "skp-apple-pink-lady":
+    case "skp-apple-wolf-river":
     case "skp-peach":
     case "skp-pear":
+    case "skp-pear-bartlett":
+    case "skp-pear-moonglow":
+    case "skp-pear-shinseiki":
     case "sf-persimmon":
     case "sf-mulberry":
     case "sf-jujube":
       // SketchUp orchard trees (approved 2026-12-01): young-tree
       // proportions — fit the spread, capped at 0.85× spread tall
-      // so no placement turns into a 50-year-old tree.
+      // so no placement turns into a 50-year-old tree. The
+      // skp-apple-* / skp-pear-* keys are the per-variety fruit-
+      // recolor variants of the same approved trees (2026-12-04),
+      // identical native size, so the same fit applies.
       return Math.min(byWidth, byHeight(def.diameter * 0.85));
     case "sf-cabbage":
       // The model is the cabbage HEAD alone, while the def's
