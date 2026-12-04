@@ -729,6 +729,64 @@ const MODEL_BY_TYPE: Record<string, string> = {
   // the Annabelle, the grass clump serves only the Pampas.
   "Annabelle Hydrangea": "grab3d-hydrangea",
   "Pampas Grass": "ph-grass-medium-01",
+  // Per-variety rose variants (Jonathan, 2026-12-04: "create a
+  // custom rose variant with correct colors and shape. Rose
+  // color being the more important"): each rose gets its OWN
+  // GLB under models/roses/, baked from one of five keeper base
+  // forms (Sketchfab ramakarl hybrid tea + RosticOstafi red
+  // bush, Blendkit climbing + shrub roses, Vinish mini rose)
+  // with that variety's card bloom color(s) baked into the
+  // texture and its native bounding box baked to the def's
+  // diameter × height — no shared files, no runtime tint (the
+  // old grab3d-rose sharing + tint setup stays deleted under
+  // the 2026-12-03 order). Known flags, surfaced at bake time:
+  // Iceberg Duo and Mutabilis read weakly (small-bloom shrub
+  // base), the Hybrid Tea base is wiry, tree roses have no
+  // trunk (no free standard form exists), climbers bake as
+  // columns. Sources credited in CREDITS.md.
+  "Rose Bush": "roses/rose-bush",
+  "Classic Woman": "roses/classic-woman",
+  "French Lace": "roses/french-lace",
+  "Earth Angel": "roses/earth-angel",
+  Bolero: "roses/bolero",
+  "Top Cream": "roses/top-cream",
+  "White O'Hara": "roses/white-ohara",
+  Eden: "roses/eden",
+  "Francis Meilland": "roses/francis-meilland",
+  "Princesse Charlene de Monaco": "roses/princesse-charlene-de-monaco",
+  "Sweet Mademoiselle": "roses/sweet-mademoiselle",
+  "Sunbelt Savannah": "roses/sunbelt-savannah",
+  Pomponella: "roses/pomponella",
+  "Dee-Lish": "roses/dee-lish",
+  "Parfuma Bliss": "roses/parfuma-bliss",
+  "Iceberg Duo": "roses/iceberg-duo",
+  "Rose Quartz Duo": "roses/rose-quartz-duo",
+  "Peach Sunblaze": "roses/peach-sunblaze",
+  "Koko Loko": "roses/koko-loko",
+  "Connie's Sandstorm": "roses/connies-sandstorm",
+  "Julia's Rose": "roses/julias-rose",
+  "Romantica Ball Gown": "roses/romantica-ball-gown",
+  Mutabilis: "roses/mutabilis",
+  "Sweet Drift": "roses/sweet-drift",
+  "Popcorn Drift": "roses/popcorn-drift",
+  "Martha Stewart": "roses/martha-stewart",
+  "Héloïse-Grace": "roses/heloise-grace",
+  "Fashion Forward": "roses/fashion-forward",
+  "Sitting Pretty": "roses/sitting-pretty",
+  "Summer Romance": "roses/summer-romance",
+  "True Serenity": "roses/true-serenity",
+  Poseidon: "roses/poseidon",
+  Neptune: "roses/neptune",
+  "Sterling Silver": "roses/sterling-silver",
+  "Rainy Blue": "roses/rainy-blue",
+  Michelangelo: "roses/michelangelo",
+  "Wilhelmina-Grace": "roses/wilhelmina-grace",
+  Westerland: "roses/westerland",
+  "Cherry Parfait": "roses/cherry-parfait",
+  "Rock & Roll": "roses/rock-and-roll",
+  "Grateful Dead": "roses/grateful-dead",
+  "Carefree Beauty": "roses/carefree-beauty",
+  "Friendly Purple": "roses/friendly-purple",
   // The other fruit trees and the Podocarpus had scanned/
   // stylized tree models here until 2026-12-01, when Jonathan
   // ordered the trees removed and restarted (see MODEL_BY_ICON

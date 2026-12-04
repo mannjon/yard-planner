@@ -1346,6 +1346,16 @@ function modelScale(key: string, def: PlantDef, t: ModelTemplate): number {
   const nativeW = Math.max(t.size.x, t.size.z);
   const byWidth = nativeW > 0 ? def.diameter / nativeW : 1;
   const byHeight = (ft: number) => (t.size.y > 0 ? ft / t.size.y : 1);
+  if (key.startsWith("roses/")) {
+    // Per-variety baked rose variants (2026-12-04): each file's
+    // native bounding box is already baked to its def's diameter
+    // × height in feet, so fitting by width lands the height
+    // exactly too (the aspect is baked — byHeight would agree).
+    // Colors are baked into the texture: no runtime tint and no
+    // ROSE_TYPE_FORM reshaping for these keys (both stay scoped
+    // to the retired "grab3d-rose" path in populateModel).
+    return byWidth;
+  }
   switch (key) {
     case "oga-grape-vine":
       // One vine section on its post, fitted to trellis height;

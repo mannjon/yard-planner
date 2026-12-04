@@ -99,3 +99,32 @@ terracotta pot were removed at the user's direction.
   https://sketchfab.com/3d-models/watermelon-bush-806bf365ccf24fe498dced58695cad99
 - sf-pea.glb — "Pea Plant" by mj.artsi
   https://sketchfab.com/3d-models/pea-plant-782c72ae75934a6d8b437c81feee0855
+
+## Rose variants — `public/models/roses/`
+
+Per-variety rose models (2026-12-04): each of the 43 rose
+varieties has its own GLB in `public/models/roses/`, a
+recolored and resized derivative of one of the five base forms
+below — the variety's card bloom color(s) baked into the bloom
+texture (bicolors split across the petal) and the native
+bounding box baked to that variety's diameter × height. One
+file per rose variety; no file serves two varieties.
+
+Base forms:
+
+- Sketchfab — CC Attribution (CC BY):
+  - "Rose Bush - Detailed" by ramakarl — the Hybrid Tea form
+    https://sketchfab.com/3d-models/rose-bush-detailed-f4d81ec952d04452a2f8421985875e56
+  - "Rose bush" by RosticOstafi — the Grandiflora / Tree form
+    https://sketchfab.com/3d-models/rose-bush-3f97dc47b0fd4b1382f169d2f1d3b309
+- Vinish.dev — CC BY 4.0 (see the Vinish section above):
+  - the potted mini rose (pot removed) — the small-Floribunda
+    form
+- Blendkit — royalty-free per Blendkit terms
+  (https://www.blendkit.com):
+  - "Climbing Roses Bush" by Pandora Land — the Floribunda /
+    Climber form
+    https://www.blendkit.com/asset-gallery-detail/f64a4c19-7801-442b-b100-0e5ffbf5296a/
+  - "Rose Bush" by Alexander Novgorodtsev — the Shrub /
+    Groundcover form
+    https://www.blendkit.com/asset-gallery-detail/fa97cfcb-c209-4a1f-b81c-143b83ead7be/
